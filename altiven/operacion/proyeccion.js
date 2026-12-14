@@ -1,12 +1,19 @@
-import { createSurface,bindPointer } from './escena.js';
+import { createSurface,bindPointer } from './escena.js?v=ensamble2';
 const canvas=document.querySelector('#surface'),surface=createSurface(canvas),status=document.querySelector('#connection');
 const session=new URLSearchParams(location.search).get('sesion');
+const channel=window.self!==window.top && session && 'BroadcastChannel' in window ? new BroadcastChannel('altiven-proyeccion-'+session) : null;
 const operator=window.opener;let connected=false;
-function tell(type,data={}){if(operator&&!operator.closed)operator.postMessage({session,type,...data},location.origin);}
+function tell(type,data={}){if(channel)channel.postMessage({session,type,...data});else if(operator&&!operator.closed)operator.postMessage({session,type,...data},location.origin);}
 function reportSize(){tell('size',{width:innerWidth,height:innerHeight});}
-window.addEventListener('message',async e=>{
-  if(!session || e.origin!==location.origin || e.source!==operator || e.data?.session!==session)return;
+(channel||window).addEventListener('message',async e=>{
+  if(!session || (!channel && (e.origin!==location.origin || e.source!==operator)) || e.data?.session!==session)return;
   const msg=e.data;
+  if(msg.type==='closed'){
+    connected=false;status.textContent='El operador cerró la sesión.';
+    if(channel)parent.postMessage('altiven:cerrar','https://altiven.odoo.com');
+    else window.close();
+    return;
+  }
   if(msg.type==='state'){
     connected=true;status.textContent='Proyección conectada';surface.update(msg.state);
     document.body.classList.toggle('calibrating',msg.state.calibrating);
@@ -16,14 +23,15 @@ window.addEventListener('message',async e=>{
   }
 });
 function hello(){
-  if(!operator||operator.closed||!session){status.textContent='Abre la proyección desde la vista del operador.';document.body.classList.remove('calibrating');return;}
+  if((!channel&&(!operator||operator.closed))||!session){status.textContent='Abre la proyección desde la vista del operador.';document.body.classList.remove('calibrating');return;}
   if(!connected){tell('ready');reportSize();}
 }
+if(channel)parent.postMessage('altiven:listo','https://altiven.odoo.com');
 hello();setInterval(hello,1000);
 addEventListener('resize',reportSize);
 addEventListener('pagehide',()=>tell('bye'));
 bindPointer(canvas,(kind,point)=>tell('pointer',{kind,point}));
-document.querySelector('#back').addEventListener('click',e=>{if(operator&&!operator.closed){e.preventDefault();operator.focus();}});
+document.querySelector('#back').addEventListener('click',e=>{if(channel){e.preventDefault();parent.postMessage('altiven:cerrar','https://altiven.odoo.com');}else if(operator&&!operator.closed){e.preventDefault();operator.focus();}});
 document.querySelector('#full').addEventListener('click',async()=>{
   try{if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else status.textContent='Usa pantalla completa desde el menú del navegador.';}
   catch{status.textContent='Usa la opción de pantalla completa de tu navegador.';}

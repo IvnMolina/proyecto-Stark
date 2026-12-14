@@ -2,27 +2,49 @@
 <html lang="es">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Operador de video mapping · ALTIVEN</title>
-  <link rel="stylesheet" href="../brand.css"><link rel="stylesheet" href="operacion.css">
+  <title>Ensamble guiado | ALTIVEN</title>
+  <link rel="stylesheet" href="../brand.css"><link rel="stylesheet" href="operacion.css?v=ensamble2">
   <script type="importmap">{"imports":{"three":"../../aplicacion/vendor/three/three.module.js","three/addons/":"../../aplicacion/vendor/three/addons/"}}</script>
-  <script type="module" src="operador.js"></script>
+  <script type="module" src="operador.js?v=ensamble2"></script>
 </head>
 <body class="operator">
-  <header class="op-header"><a href="../" aria-label="ALTIVEN · Volver a la demo"><img src="../assets/altiven.svg" alt="ALTIVEN"></a><a href="../">Volver a la demo <span aria-hidden="true">↗</span></a></header>
+  <header class="op-header"><a href="../" aria-label="ALTIVEN · Volver a la demo"><img src="../assets/altiven.svg" alt="ALTIVEN"></a><a href="https://altiven.odoo.com/proyectos/video-mapping-industrial" id="return" target="_top">Volver a ALTIVEN</a></header>
   <main class="op-main">
-    <div class="op-intro"><div><p class="eyebrow">VIDEO MAPPING INDUSTRIAL</p><h1>Mesa de proyección</h1><p>Mueve las piezas, carga un plano o presenta la mesa en una segunda pantalla.</p></div>
+    <div class="op-intro"><div><p class="eyebrow">VIDEO MAPPING INDUSTRIAL</p><h1 id="heading">Ensamble guiado</h1><p id="subhead">Arma un soporte de rodamiento siguiendo las guías de luz.</p></div>
     <button class="op-btn primary" id="open-table">Abrir proyección <span aria-hidden="true">↗</span></button></div>
+    <div class="tabs" aria-label="Modo de trabajo">
+      <button id="guided" aria-pressed="true">Ensamble</button>
+      <button id="free" aria-pressed="false">Mesa libre</button>
+      <button id="gestures">Guía de gestos</button></div>
+    <dialog id="guide"><h2>Guía de gestos</h2>
+      <h3>Pantalla táctil y mouse</h3>
+      <p>Arrastra la pieza al contorno y suéltala para comprobar el encaje. Toca dos veces la pieza para centrarla en su posición inicial.</p>
+      <p>Con dos dedos, gira, separa o junta para cambiar la orientación y el tamaño. Con el mouse, usa la rueda para acercar y Mayús + rueda para girar.</p>
+      <h3>Con la cámara activa</h3>
+      <p>Apunta con la mano. Junta el pulgar y el índice sobre la pieza para tomarla. Mueve la mano, gira la muñeca y abre la pinza para soltar.</p>
+      <p>Haz dos pinzas, una con cada mano. Sepáralas o júntalas para cambiar el tamaño y gira ambas manos para orientar la pieza.</p>
+      <p>En el ensamble, mantén una V con el índice y el medio un segundo para encender o apagar la guía. Levanta el pulgar un segundo para comprobar el encaje.</p>
+      <h3>Teclado</h3><p>Con la mesa seleccionada usa las flechas para mover, Q y E para girar, + y − para cambiar el tamaño y Enter para comprobar.</p>
+      <form method="dialog"><button class="op-btn primary">Entendido</button></form></dialog>
     <div class="console">
-      <section class="view" aria-labelledby="surface-title"><div class="section-head"><h2 id="surface-title">Vista de la mesa</h2><span id="mode-tag">Simulación</span></div>
-        <canvas id="surface" width="960" height="600" tabindex="0" aria-label="Mesa interactiva. Arrastra las piezas. Con teclado elige un objeto abajo y usa las flechas para moverlo."></canvas>
-        <div class="view-tools"><span id="table-status" role="status">Vista local</span><button id="reset" class="op-link">Restablecer posiciones</button></div>
+      <section class="view" aria-labelledby="surface-title"><div class="section-head"><h2 id="surface-title">Mesa de ensamble</h2><span id="mode-tag">Simulación</span></div>
+        <canvas id="surface" width="960" height="600" tabindex="0" aria-label="Mesa interactiva. Arrastra las piezas. Usa las flechas para mover, Q y E para girar y Enter para comprobar."></canvas>
+        <div class="view-tools"><button class="op-link" aria-pressed="true" id="light">Guía encendida</button><span id="table-status" role="status"></span><button id="reset" class="op-link">Reiniciar</button></div>
         <p id="action-status" class="feedback" role="status" aria-live="polite"></p>
       </section>
       <aside class="controls">
-        <section><h2>Objetos en la mesa</h2><label for="pick">Objeto activo</label><select id="pick"><option value="cube">Cubo</option><option value="plan">Plano</option></select>
+        <section id="sequence">
+          <div class="count"><span id="progress">Paso 1 de 4</span><button id="undo" class="op-link">Deshacer</button></div>
+          <ol id="track" aria-label="Progreso"></ol>
+          <h2 id="step-title">Rodamiento</h2><p id="task" aria-live="polite"></p>
+          <button class="op-btn primary" id="assist">Mostrar encaje</button>
+        </section>
+        <section id="transform"><h2 id="object-title" hidden>Objetos en la mesa</h2><div id="object-picker" hidden><label for="pick">Objeto activo</label><select id="pick"><option value="cube">Cubo</option><option value="plan">Plano</option></select></div>
           <label for="angle">Giro <output id="deg" for="angle">0°</output></label><input id="angle" type="range" min="-180" max="180" value="0" step="1">
-          <p class="help">Arrastra un objeto con el dedo o el mouse. Con el teclado, usa las flechas sobre la mesa.</p></section>
-        <section><h2>Archivos del proyecto</h2>
+          <label for="zoom">Tamaño <output id="percent">100 %</output></label>
+          <input id="zoom" type="range" min="45" max="165" value="100">
+          <button class="op-link" id="center">Restaurar pieza</button></section>
+        <section id="files" hidden><h2>Archivos del proyecto</h2>
           <label for="planes">Imagen del plano</label><select id="planes"><option value="">Plano de ejemplo</option></select>
           <label class="file-button">Agregar imágenes<input id="image-upload" type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"></label>
           <label for="models">Modelo 3D</label><select id="models"><option value="">Sin modelo</option></select>
@@ -31,7 +53,7 @@
       </aside>
     </div>
     <section class="camera-section" aria-labelledby="cam-title"><div class="cam-intro"><div><p class="eyebrow">OPERACIÓN CON CÁMARA</p><h2 id="cam-title">Cámara y calibración</h2>
-        <p>Usa una webcam para mover las piezas juntando el pulgar y el índice.</p></div><button class="op-btn" id="camera-toggle">Activar cámara</button></div>
+        <p>Junta pulgar e índice para tomar la pieza. Gira la muñeca o usa las dos manos para cambiar el tamaño.</p></div><button class="op-btn" id="camera-toggle">Activar cámara</button></div>
       <p id="camera-status" class="cam-status" role="status">La cámara está apagada.</p>
       <div class="camera-layout" id="camera-tools" hidden>
         <div><div class="video-frame"><video id="video" muted playsinline></video></div><p id="hand-stats" class="help"></p></div>

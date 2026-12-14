@@ -1,11 +1,12 @@
+import { heldCommand } from './gestos.js';
 import { applyHomography, calibrationFromPoints, MIRROR, findMarkers } from '../../aplicacion/src/calibration.js';
 import { createMotion } from '../../aplicacion/src/motion.js';
 import { createGesture } from '../../aplicacion/src/gesture.js';
 
-export function setupCamera({state,repaint,interact,release,target}){
+export function setupCamera({state,repaint,interact,release,target,command}){
   const get=id=>document.getElementById(id),video=get('video'),toggle=get('camera-toggle');
   const select=get('camera-choice'),status=get('camera-status'),info=get('cal-status'),stats=get('hand-stats');
-  const motion=createMotion(),gesture=createGesture();
+  const motion=createMotion(),gesture=createGesture(),detectCommand=heldCommand();
   let toolkit,camera,detector,stopDetection,generation=0,calVersion=0,manualPoints=null,homography=MIRROR;
   let busy=false,lastStats=0;
   const enableCalibration=(active)=>{
@@ -13,7 +14,7 @@ export function setupCamera({state,repaint,interact,release,target}){
     get('mirror').disabled=!active||state.calibrating;get('cancel').hidden=!state.calibrating;
   };
   function cancel(){
-    calVersion++;manualPoints=null;video.classList.remove('manual');state.calibrating=false;state.marker=null;
+    detectCommand(null,0);calVersion++;manualPoints=null;video.classList.remove('manual');state.calibrating=false;state.marker=null;
     enableCalibration(!!camera);motion.reset();gesture.reset();release();state.cursors=[];repaint();
   }
   function key(){
@@ -43,12 +44,17 @@ export function setupCamera({state,repaint,interact,release,target}){
     if(state.calibrating)return;
     const tracks=motion.update(frame,(x,y)=>applyHomography(homography,x,y));
     const current=gesture.update(tracks);state.cursors=[];
+    const solo=current.length===1&&current[0].seen&&!current[0].pinching;
+    const action=detectCommand(solo&&state.assembly?tracks[0].image:null,frame.t);
+    if(action)command(action);
     for(const hand of current){
       const id='hand-'+hand.id;
-      if(hand.ended||hand.lost){interact('end',{id});continue;}
+      if(hand.ended||hand.lost){interact(hand.lost?'cancel':'end',{id});continue;}
       if(!hand.seen||!hand.point||!hand.point.every(Number.isFinite))continue;
       const [x,y]=hand.point;
-      if(hand.started)interact('start',{id,x,y});else if(hand.pinching)interact('move',{id,x,y});
+      const pointer={id,x,y,angle:hand.angle};
+      if(hand.started)interact('start',pointer);
+      else if(hand.pinching)interact('move',pointer);
       state.cursors.push({x,y,pinching:hand.pinching});
     }
     if(frame.t-lastStats>350){
@@ -82,7 +88,7 @@ export function setupCamera({state,repaint,interact,release,target}){
       camera.stream.getVideoTracks()[0]?.addEventListener('ended',()=>{if(token===generation){off();status.textContent='La cámara se desconectó. Revisa el equipo y actívala de nuevo.';}},{once:true});
     }catch(error){
       if(token===generation){off();status.textContent=error instanceof DOMException&&toolkit?toolkit.cameraErrorMessage(error):'No se pudo activar la cámara: '+error.message;}
-    }finally{if(token===generation)busy=false;select.disabled=false;}
+    }finally{if(token===generation){busy=false;select.disabled=false;}}
   }
   toggle.addEventListener('click',()=>{if(camera||busy)off();else start();});
   select.addEventListener('change',()=>start(select.value));

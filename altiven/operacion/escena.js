@@ -1,3 +1,4 @@
+import { drawAssembly } from './ensamble.js';
 import { CONFIG } from '../../aplicacion/src/config.js';
 
 const LIME = '#d8e45b';
@@ -12,7 +13,7 @@ export function hit(state,x,y) {
   return keys.find(k => {
     const o = state.objects[k];
     const dx = x - o.x, dy = y - o.y;
-    return (dx / (k === 'plan' ? .17 : .115)) ** 2 + (dy / (k === 'plan' ? .21 : .18)) ** 2 <= 1;
+    return (dx / (k === 'plan' ? .17 : .115)) ** 2 + (dy / (k === 'plan' ? .21 : .18)) ** 2 <= (o.scale??1)**2;
   });
 }
 
@@ -73,9 +74,10 @@ export function createSurface(canvas) {
     const step=Math.max(18,size*.048);
     for(let x=w/2%step;x<w;x+=step){c.moveTo(x,0);c.lineTo(x,h);}
     for(let y=h/2%step;y<h;y+=step){c.moveTo(0,y);c.lineTo(w,y);}c.stroke();
-    for(const k of ['cube','plan','model']){
+    if (state.assembly) drawAssembly(c,w,h,state);
+    else for(const k of ['cube','plan','model']){
       if(k==='model'&&(!state.modelVisible||!model))continue;
-      const o=state.objects[k],r=size*(k==='plan'?.155:k==='cube'?.077:.128);c.save();c.translate(w*o.x,h*o.y);
+      const o=state.objects[k],r=size*(o.scale??1)*(k==='plan'?.155:k==='cube'?.077:.128);c.save();c.translate(w*o.x,h*o.y);
       if(k==='model'){if(modelAngle!==o.angle){modelDrawing(rendered,model,o.angle);modelAngle=o.angle;}c.drawImage(rendered,-r,-r,r*2,r*2);}
       else{c.save();c.rotate(o.angle*Math.PI/180);if(k==='plan')drawPlan(c,r,image);else drawCube(c,r);c.restore();}
       const label=k==='model'?'MODELO':k==='plan'?'PLANO':'CUBO';
@@ -95,5 +97,7 @@ export function bindPointer(canvas, onPointer){
   }
   canvas.addEventListener('pointerdown',event=>{canvas.setPointerCapture(event.pointerId);onPointer('start',point(event));});
   canvas.addEventListener('pointermove',event=>{if(canvas.hasPointerCapture(event.pointerId))onPointer('move',point(event));});
-  canvas.addEventListener('lostpointercapture',event=>onPointer('end',point(event)));
+  canvas.addEventListener('pointerup',event=>onPointer('end',point(event)));
+  canvas.addEventListener('pointercancel',event=>onPointer('cancel',point(event)));
+  canvas.addEventListener('lostpointercapture',event=>onPointer('cancel',point(event)));
 }
