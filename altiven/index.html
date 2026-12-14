@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ensamble guiado | ALTIVEN</title>
-  <link rel="stylesheet" href="brand.css"><link rel="stylesheet" href="operacion/operacion.css?v=mesa3">
+  <link rel="stylesheet" href="brand.css"><link rel="stylesheet" href="operacion/operacion.css?v=placa4">
   <script type="importmap">{"imports":{"three":"../aplicacion/vendor/three/three.module.js","three/addons/":"../aplicacion/vendor/three/addons/"}}</script>
-  <script type="module" src="operacion/operador.js?v=mesa3"></script>
+  <script type="module" src="operacion/operador.js?v=placa4"></script>
 </head>
 <body class="operator">
   <header class="op-header"><a href="./" aria-label="ALTIVEN · Volver a la demo"><img src="assets/altiven.svg" alt="ALTIVEN"></a><a href="https://altiven.odoo.com/proyectos/video-mapping-industrial" id="return" target="_top">Volver a ALTIVEN</a></header>
@@ -19,6 +19,8 @@
       <button id="gestures">Guía de gestos</button></div>
     <dialog id="guide"><h2>Guía de gestos</h2>
       <h3>Ensamble guiado</h3><p>Toma la pieza amarilla de la bandeja superior. Al levantarla se apaga el origen y se marca el destino en azul. Verde indica un encaje correcto. En «Mesa física» puedes enseñar el montaje con piezas reales.</p>
+      <h3>Placa con tornillos</h3>
+      <p>Toma los tornillos de izquierda a derecha. Sigue los números en diagonal sobre la placa. Si eliges otro orificio, verás una marca roja y el tornillo volverá a la bandeja.</p>
       <h3>Pantalla táctil y mouse</h3>
       <p>Arrastra la pieza al contorno y suéltala para comprobar el encaje. Toca dos veces la pieza para centrarla en su posición inicial.</p>
       <p>Con dos dedos, gira, separa o junta para cambiar la orientación y el tamaño. Con el mouse, usa la rueda para acercar y Mayús + rueda para girar.</p>
@@ -79,7 +81,11 @@
       <details class="notes"><summary>Últimos ciclos completados</summary><ol id="history"></ol></details>
     </section>
     <div class="console" id="virtual">
-      <section class="view" aria-labelledby="surface-title"><div class="section-head"><h2 id="surface-title">Mesa de ensamble</h2><span id="mode-tag">Simulación</span></div>
+      <section class="view" aria-labelledby="surface-title"><div class="section-head"><h2 id="surface-title" hidden>Mesa de ensamble</h2>
+          <div id="assembly-selector" role="group" aria-label="Selecciona el ensamble">
+            <button id="bearing" aria-pressed="true">Soporte con rodamiento</button>
+            <button id="bolts" aria-pressed="false">Placa con tornillos</button>
+          </div><span id="mode-tag">Simulación</span></div>
         <canvas id="surface" width="960" height="600" tabindex="0" aria-label="Mesa interactiva. Arrastra las piezas. Usa las flechas para mover, Q y E para girar y Enter para comprobar."></canvas>
         <div class="view-tools"><button class="op-link" aria-pressed="true" id="light">Guía encendida</button><span id="table-status" role="status"></span><button id="reset" class="op-link">Reiniciar</button></div>
         <p id="action-status" class="feedback" role="status" aria-live="polite"></p>

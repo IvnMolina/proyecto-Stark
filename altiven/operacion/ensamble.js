@@ -6,8 +6,8 @@ export const steps = [
 ];
 export const target = {x:.5,y:.657};
 export const tray=i=>({x:(i+.5)/4,y:.158});
-export function loosePart(index) {
-  return {...tray(index%4),angle:index===2?30:0,scale:1};
+export function loosePart(index,plateMode=false) {
+  return {...tray(index%4),angle:!plateMode&&index===2?30:0,scale:1};
 }
 export function atOrigin(part,i){
   const start=tray(i);
@@ -116,9 +116,10 @@ export function drawAssembly(c,w,h,state){
   c.save();
   const k=Math.min(w/800,h/500);
   c.translate((w-800*k)/2,(h-500*k)/2);c.scale(k,k);
-  const {step,part,light,holding,wrong,verified}=state,finished=step===steps.length;
+  const {step,part,light,holding,wrong,verified,plateMode}=state,finished=step===steps.length;
+  const sequence=plateMode?plateSteps:steps;
   const x=target.x*800,y=target.y*500;
-  const inTray=!finished&&!holding&&atOrigin(part,step);
+  const inTray=!finished&&!holding&&!state.reject&&atOrigin(part,step);
   for(let i=0;i<steps.length;i++){
     const cx=tray(i).x*800,cy=tray(i).y*500;
     const selected=i===step&&inTray&&light;
@@ -126,9 +127,13 @@ export function drawAssembly(c,w,h,state){
     const color=i===wrong?red:i<step?green:selected?amber:'#b4bec1';
     if(selected||i===wrong)outline(c,cx-89,13,178,145,color,true);
     if(i<step)label(c,'✓',cx,93,green,46);
-    else if(i!==step||inTray)drawPart(c,i,cx,cy,[.73,1.02,.43,.55][i],i===step?part.angle:0);
-    label(c,steps[i][0].toUpperCase(),cx,144,color,20);
+    else if(i!==step||inTray){
+      if(plateMode)screw(c,cx,cy-7,i===step?part.angle:0,.92);
+      else drawPart(c,i,cx,cy,[.73,1.02,.43,.55][i],i===step?part.angle:0);
+    }
+    label(c,sequence[i][0].toUpperCase(),cx,144,color,20);
   }
+  if(plateMode){drawPlate(c,state,inTray);c.restore();return;}
   c.save();c.translate(x,y);c.scale(1,.84);
   c.shadowColor='#0009';c.shadowBlur=18;c.shadowOffsetY=13;
   c.fillStyle='#20272b';c.fillRect(-119,-119,238,238);c.shadowColor='transparent';
@@ -150,4 +155,86 @@ export function drawAssembly(c,w,h,state){
   const text=finished?'ENSAMBLE COMPLETO':verified?'ENCAJE CORRECTO':inTray?'TOMA · '+steps[step][0].toUpperCase():near?(color===green?'SUELTA LA PIEZA':'AJUSTA LA PIEZA'):'COLOCA EN LA BASE';
   label(c,text,400,487,verified||finished?green:!light?'#ebf1f1':inTray?amber:color,22);
   c.restore();
+}
+
+// The order of this array is the assembly sequence, not the order on screen.
+export const plateHoles=[
+  {x:.295,y:.502,corner:'superior izquierdo'},
+  {x:.705,y:.778,corner:'inferior derecho'},
+  {x:.705,y:.502,corner:'superior derecho'},
+  {x:.295,y:.778,corner:'inferior izquierdo'}
+];
+export const plateSteps=plateHoles.map(({corner},i)=>[
+  'Tornillo '+(i+1),'Colócalo en el orificio '+corner+' de la placa.'
+]);
+export function holeAt(part){
+  return plateHoles.findIndex(h=>Math.hypot((part.x-h.x)*800,(part.y-h.y)*500)<=48);
+}
+
+function screwHead(c){
+  circle(c,28,metal(c,28,['#272d31','#d1d7dc','#505a60','#c9cfd1','#354149']),'#253039',2);
+  circle(c,24,metal(c,24),'#eff3f5',1.5);
+  circle(c,20,null,'#667279',1);
+  c.beginPath();
+  for(let i=0;i<6;i++)c.lineTo(11*Math.cos(i*tau/6),11*Math.sin(i*tau/6));
+  c.closePath();c.fillStyle='#1b242b';c.fill();c.lineWidth=2;c.strokeStyle='#77838a';c.stroke();
+}
+function screw(c,x,y,angle=0,scale=1){
+  c.save();c.translate(x,y);c.rotate((angle+29)*Math.PI/180);c.scale(scale,scale);
+  c.shadowColor='#0008';c.shadowOffsetY=5;c.shadowBlur=5;
+  const steel=c.createLinearGradient(-15,0,15,0);
+  ['#48545c','#9aa5ad','#e3e9ea','#9ca6ac','#4e5a62'].forEach((color,i)=>steel.addColorStop(i/4,color));
+  c.fillStyle=steel;c.beginPath();c.roundRect(-13,-22,26,76,6);c.fill();
+  c.shadowColor='transparent';
+  for(let i=-8;i<50;i+=6){
+    c.beginPath();c.moveTo(-14,i);c.lineTo(14,i+5);c.lineWidth=4;c.strokeStyle='#344047';c.stroke();
+    c.beginPath();c.moveTo(-15,i-1);c.lineTo(15,i+4);c.lineWidth=2.5;c.strokeStyle=steel;c.stroke();
+  }
+  c.fillStyle=metal(c,30);c.beginPath();c.roundRect(-27,-38,54,24,6);c.fill();
+  c.translate(0,-34);c.scale(1,.62);screwHead(c);c.restore();
+}
+function drawPlate(c,state,inTray){
+  const {step,part,light,verified,reject}=state,complete=step===plateHoles.length;
+  const hovering=complete||inTray?-1:holeAt(part);
+  const fill=c.createLinearGradient(175,177,555,480);
+  ['#87949b','#e4eaec','#98a5ad','#c7cfd2','#74838b'].forEach((color,i)=>fill.addColorStop(i/4,color));
+  c.save();c.shadowColor='#0009';c.shadowBlur=16;c.shadowOffsetY=12;
+  c.beginPath();c.roundRect(174,197,452,251,27);c.fillStyle=metal(c,250,['#29333b','#6b7a84','#37444d']);c.fill();c.restore();
+  c.beginPath();c.roundRect(174,193,452,236,27);c.fillStyle=fill;c.fill();
+  c.strokeStyle='#edf4f7';c.lineWidth=2;c.stroke();
+  c.beginPath();c.roundRect(181,200,438,222,22);c.strokeStyle='#34404765';c.lineWidth=1.5;c.stroke();
+  c.beginPath();c.roundRect(319,286,162,54,9);c.fillStyle='#34434f28';c.fill();c.stroke();
+  label(c,'ALTIVEN',400,324,'#e2e8ea',32);label(c,'ALTIVEN',400,322,'#47535b',32);
+  if(complete)outline(c,163,183,474,274,green);
+  plateHoles.forEach(({x,y},i)=>{
+    c.save();c.translate(x*800,y*500);
+    circle(c,33,metal(c,33,['#344049','#253740','#929da2','#ecf1f4']),'#e0e5e7',2);
+    circle(c,24,'#162127','#45535c',2);circle(c,19,'#101619','#77848c',1);
+    if(i<step)screwHead(c);
+    const failed=reject?.hole===i;
+    const active=i===step&&light&&!inTray&&!reject;
+    if(failed||active||i<step){
+      const color=failed?red:i<step||hovering===i?green:blue;
+      c.shadowColor=color;c.shadowBlur=failed?18:10;
+      circle(c,failed?40+5*Math.sin(reject.t*4*Math.PI):38,null,color,failed||active?6:3);
+      c.shadowColor='transparent';
+    }
+    const side=x<.5?1:-1;
+    label(c,String(i+1),side*62,9,'#243039',27);
+    c.restore();
+  });
+  if(!complete&&!inTray){
+    const dx=reject?Math.sin(reject.t*10*Math.PI)*9*(1-reject.t):0;
+    screw(c,part.x*800+dx,part.y*500,part.angle,part.scale);
+    if(reject){
+      c.save();c.translate(reject.x*800,reject.y*500);
+      circle(c,24,'#c73935','#ffbbb7',2);
+      c.strokeStyle='#fff';c.lineWidth=5;c.lineCap='round';
+      c.beginPath();c.moveTo(-9,-9);c.lineTo(9,9);c.moveTo(9,-9);c.lineTo(-9,9);c.stroke();c.restore();
+    }
+  }
+  const success=hovering===step;
+  const message=complete?'ENSAMBLE COMPLETO':reject?'POSICIÓN INCORRECTA':verified?'ENCAJE CORRECTO':
+    inTray?'TOMA · TORNILLO '+(step+1):success?'SUELTA EL TORNILLO':'COLOCA EN EL ORIFICIO '+(step+1);
+  label(c,message,400,487,reject?red:complete||verified||success?green:!light?'#fff':inTray?amber:blue,22);
 }

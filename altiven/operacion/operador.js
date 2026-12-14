@@ -1,15 +1,18 @@
-import {setupBench} from './fisica.js?v=mesa3';
-import {createSurface, bindPointer, home, hit, clamp} from './escena.js?v=mesa3';
-import {steps,loosePart,target,alignment,atOrigin,tray} from './ensamble.js?v=mesa3';
-import {manipulator,normalize} from './gestos.js?v=mesa3';
-import * as library from './biblioteca.js?v=mesa3';
-import {setupCamera} from './camara.js?v=mesa3';
+import {setupBench} from './fisica.js?v=placa4';
+import {createSurface, bindPointer, home, hit, clamp} from './escena.js?v=placa4';
+import {steps as supportSteps,plateSteps,plateHoles,holeAt,loosePart,target,alignment,atOrigin,tray} from './ensamble.js?v=placa4';
+import {manipulator,normalize} from './gestos.js?v=placa4';
+import * as library from './biblioteca.js?v=placa4';
+import {setupCamera} from './camara.js?v=placa4';
 import {prepareImage, sortFiles} from '../../aplicacion/carga-imagenes/imagenes.js';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('surface'),surface=createSurface(canvas);
 const state={objects:home(),modelVisible:false,cursors:[],calibrating:false,marker:null,
-  real:false,cue:null,holding:false,wrong:-1,verified:false,assembly:true,step:0,part:loosePart(0),light:true};
+  plateMode:false,reject:null,real:false,cue:null,holding:false,wrong:-1,verified:false,assembly:true,step:0,part:loosePart(0),light:true};
+let steps=supportSteps;
+const progress=new Map();
+const newPart=()=>loosePart(state.step,state.plateMode);
 const session=crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
 const picked={image:null,model:null},revision={image:0,model:0};
 const embedded=window.self!==window.top;
@@ -40,12 +43,17 @@ function redraw(){
 function setActive(key){byId('pick').value=key;redraw();}
 let flash,error;
 function phase(){
-  const taking=!done()&&!state.holding&&atOrigin(state.part,state.step);
+  const taking=!done()&&!state.holding&&!state.reject&&atOrigin(state.part,state.step);
   const label=byId('phase');
-  const status=done()?'COMPLETO':taking?'TOMA LA PIEZA':'COLOCA LA PIEZA';
+  const status=state.reject?'INTENTA DE NUEVO':done()?'COMPLETO':taking?'TOMA LA PIEZA':'COLOCA LA PIEZA';
   if(label.textContent!==status)label.textContent=status;
-  label.style.setProperty('--phase',done()?'#4cc582':taking?'#f6cb29':'#39baff');
-  const detail=done()?'El rodamiento, el eje, la tapa y los tornillos están en su lugar.':
+  label.style.setProperty('--phase',state.reject?'#e34440':done()?'#4cc582':taking?'#f6cb29':'#39baff');
+  const detail=state.plateMode?
+    done()?'Los cuatro tornillos están colocados en orden cruzado.':
+    state.reject?'El tornillo vuelve a la bandeja. Repite el paso '+(state.step+1)+'.':
+    taking?'Toma el tornillo '+(state.step+1)+' de la fila superior y llévalo al orificio '+plateHoles[state.step].corner+'.':
+    steps[state.step][1]:
+    done()?'El rodamiento, el eje, la tapa y los tornillos están en su lugar.':
     taking?'Toma la pieza señalada en la bandeja superior y arrástrala hacia la base.':steps[state.step][1].replace('iluminado','azul');
   if(byId('task').textContent!==detail)byId('task').textContent=detail;
 }
@@ -63,10 +71,14 @@ function refresh(){
   }
   for(const id of ['files','object-title','object-picker'])byId(id).hidden=guided;
   byId('sequence').hidden=!guided;
+  byId('assembly-selector').hidden=!guided;
+  byId('surface-title').hidden=guided;
+  byId('bearing').setAttribute('aria-pressed',String(!state.plateMode));
+  byId('bolts').setAttribute('aria-pressed',String(state.plateMode));
   byId('transform').hidden=guided&&done();
   byId('light').hidden=!guided||done();
   byId('heading').textContent=guided?'Ensamble guiado':'Mesa de proyección';
-  byId('subhead').textContent=guided?'Arma un soporte de rodamiento siguiendo las guías de luz.':'Carga un plano o un modelo 3D y manipúlalo sobre la mesa.';
+  byId('subhead').textContent=guided&&state.plateMode?'Coloca los cuatro tornillos en cruz siguiendo las guías de luz.':guided?'Arma un soporte de rodamiento siguiendo las guías de luz.':'Carga un plano o un modelo 3D y manipúlalo sobre la mesa.';
   byId('surface-title').textContent=guided?'Mesa de ensamble':'Mesa libre';
   byId('guided').setAttribute('aria-pressed',String(guided));
   byId('free').setAttribute('aria-pressed',String(!guided));
@@ -93,6 +105,7 @@ function pick(x,y){
       clearTimeout(error);error=setTimeout(()=>{state.wrong=-1;repaint();},1150);repaint();return;
     }
     if(inTray?(slot!==state.step||y>.32):Math.hypot(x-state.part.x,(y-state.part.y)*.625)>.17*Math.max(1,state.part.scale))return;
+    if(state.plateMode&&inTray)Object.assign(state.part,{x,y});
     state.holding=true;state.wrong=-1;state.verified=false;phase();repaint();
     return state.part;
   }
@@ -103,8 +116,27 @@ function advance(){
   const fitted=steps[state.step][0];
   state.holding=false;state.verified=true;
   clearTimeout(flash);flash=setTimeout(()=>{state.verified=false;repaint();},650);
-  state.step++;state.part=loosePart(state.step);refresh();
+  state.step++;state.part=newPart();refresh();
   activity(done()?'Secuencia terminada.':'Listo · '+fitted);
+}
+function rejectScrew(part,hole){
+  const start=performance.now(),origin=tray(state.step),from={...part};
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  state.reject={hole,x:part.x,y:part.y,t:0};
+  state.verified=false;
+  activity((hole<0?'Fuera del orificio.':hole<state.step?'Ese orificio ya tiene un tornillo.':'Orificio incorrecto.')+
+    ' Usa el orificio '+(state.step+1)+' ('+plateHoles[state.step].corner+').');
+  function animate(now){
+    const t=clamp((now-start)/950,0,1);
+    const r=clamp((t-.44)/.56,0,1),mix=reduced?0:r*r*(3-2*r);
+    state.reject.t=reduced?0:t;
+    part.x=from.x+(origin.x-from.x)*mix;
+    part.y=from.y+(origin.y-from.y)*mix;
+    if(t<1)assistFrame=requestAnimationFrame(animate);
+    else{assistFrame=0;state.reject=null;state.part=newPart();}
+    redraw();
+  }
+  assistFrame=requestAnimationFrame(animate);redraw();
 }
 function drop(part){
   if(!state.assembly||done()||part!==state.part||state.calibrating)return;
@@ -112,12 +144,19 @@ function drop(part){
   if(atOrigin(part,state.step)){
     Object.assign(part,tray(state.step));phase();redraw();activity('');return;
   }
+  if(state.plateMode){
+    const hole=holeAt(part);
+    if(hole===state.step)advance();
+    else rejectScrew(part,hole);
+    return;
+  }
   phase();repaint();
   const warning=alignment(part,state.step);
   if(warning)activity(warning);else advance();
 }
 const gesture=manipulator({pick,redraw,drop,cancel:()=>{state.holding=false;phase();repaint();}});
 function release(){
+  if(state.reject){state.reject=null;state.part=newPart();}
   clearTimeout(flash);clearTimeout(error);state.holding=false;state.wrong=-1;state.verified=false;gesture.release();cancelAnimationFrame(assistFrame);assistFrame=0;
 }
 function interact(kind,point){
@@ -127,13 +166,13 @@ function interact(kind,point){
 }
 function restart(){
   release();activity('');
-  if(state.assembly){state.step=0;state.part=loosePart(0);}
+  if(state.assembly){state.step=0;state.part=newPart();}
   else state.objects=home();
   refresh();
 }
 function restore(){
   release();
-  if(state.assembly)state.part=loosePart(state.step);
+  if(state.assembly)state.part=newPart();
   else state.objects[byId('pick').value]=home()[byId('pick').value];
   activity('Pieza en su posición inicial.');phase();redraw();
 }
@@ -142,13 +181,26 @@ function mode(guided,real=false){
   if(state.real===real&&(real||state.assembly===guided))return;
   release();state.real=real;state.cursors=[];bench.reset();state.assembly=guided;activity('');refresh();
 }
+function selectAssembly(plateMode){
+  if(state.plateMode===plateMode||state.calibrating)return;
+  const moving=!!assistFrame||state.holding;
+  release();down=previousTap=null;
+  progress.set(state.plateMode,{step:state.step,part:moving?newPart():state.part});
+  state.plateMode=plateMode;
+  steps=plateMode?plateSteps:supportSteps;
+  const saved=progress.get(plateMode);
+  state.step=saved?.step??0;state.part=saved?.part??newPart();
+  activity('');refresh();
+}
+byId('bearing').onclick=()=>selectAssembly(false);
+byId('bolts').onclick=()=>selectAssembly(true);
 byId('guided').onclick=()=>mode(true);
 byId('free').onclick=()=>mode(false);
 byId('real').onclick=()=>mode(false,true);
 byId('gestures').onclick=()=>byId('guide').showModal();
 byId('undo').onclick=()=>{
   if(!state.step)return;
-  release();state.step--;state.part=loosePart(state.step);activity('');refresh();
+  release();state.step--;state.part=newPart();activity('');refresh();
 };
 byId('center').onclick=restore;
 byId('light').onclick=e=>{
@@ -158,11 +210,12 @@ byId('light').onclick=e=>{
 byId('assist').onclick=()=>{
   if(assistFrame||state.calibrating)return;
   if(done()){restart();return;}
-  release();state.holding=true;phase();const start=performance.now(),before={...state.part};
+  release();activity('');state.holding=true;phase();const start=performance.now(),before={...state.part};
+  const {x,y}=state.plateMode?plateHoles[state.step]:target;
   const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?1:1050;
   function animate(now){
     const t=clamp((now-start)/duration,0,1),s=t*t*(3-2*t);
-    for(const [field,goal] of Object.entries({...target,scale:1,angle:0}))
+    for(const [field,goal] of Object.entries({x,y,scale:1,angle:0}))
       state.part[field]=before[field]+s*(goal-before[field]);
     redraw();
     if(t<1)assistFrame=requestAnimationFrame(animate);
@@ -211,10 +264,10 @@ setInterval(()=>{if(connected&&(!projection||projection.closed))disconnected();}
 bindPointer(canvas,interact);
 byId('reset').onclick=restart;
 byId('pick').onchange=e=>setActive(e.target.value);
-byId('angle').oninput=e=>{release();current().angle=Number(e.target.value);redraw();};
-byId('zoom').oninput=e=>{release();current().scale=Number(e.target.value)/100;redraw();};
+byId('angle').oninput=e=>{if(assistFrame){redraw();return;}release();current().angle=Number(e.target.value);redraw();};
+byId('zoom').oninput=e=>{if(assistFrame){redraw();return;}release();current().scale=Number(e.target.value)/100;redraw();};
 for(const id of ['angle','zoom'])byId(id).onchange=()=>{
-  if(state.assembly&&!done()&&!alignment(state.part,state.step))drop(state.part);
+  if(state.assembly&&!state.plateMode&&!done()&&!alignment(state.part,state.step))drop(state.part);
 };
 let previousTap,down;
 canvas.addEventListener('pointerdown',e=>{

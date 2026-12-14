@@ -82,3 +82,14 @@ body [hidden]{display:none!important}.operator button,.operator select,.operator
  .operator #surface{max-width:calc((100dvh - 277px) * 1.6);margin-inline:auto}
  #virtual .view{background:#14191a}#virtual .section-head,#virtual .view-tools,#virtual .feedback{background:white}
 }
+#virtual .section-head:has(#assembly-selector:not([hidden])){padding:9px 12px;gap:10px;flex-wrap:wrap}
+#assembly-selector{display:flex;gap:4px;padding:3px;background:#edf0ed;border-radius:4px}
+#assembly-selector button{cursor:pointer;font-weight:600;color:#485258;background:transparent;border:1px solid transparent;border-radius:3px;min-height:36px;line-height:1.2;padding:6px 14px}
+#assembly-selector button:hover{background:#fcfdf9}
+#assembly-selector button[aria-pressed=true]{color:var(--ink);background:var(--lime);border-color:#cbd64e}
+@media(max-width:600px){
+ #virtual .section-head:has(#assembly-selector:not([hidden])){padding:7px;gap:3px}
+ #assembly-selector{width:100%}
+ #assembly-selector button{font-size:.91rem;padding:6px 4px;flex:1}
+ #assembly-selector:not([hidden])+#mode-tag{display:none}
+}

@@ -1,4 +1,4 @@
-import { clamp } from './escena.js?v=mesa3';
+import { clamp } from './escena.js?v=placa4';
 export const normalize = angle => ((angle+180)%360+360)%360-180;
 const degrees=angle=>angle*180/Math.PI;
 const segment=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,

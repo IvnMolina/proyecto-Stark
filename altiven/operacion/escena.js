@@ -1,4 +1,4 @@
-import { drawAssembly } from './ensamble.js?v=mesa3';
+import { drawAssembly } from './ensamble.js?v=placa4';
 import { CONFIG } from '../../aplicacion/src/config.js';
 
 const LIME = '#d8e45b';
