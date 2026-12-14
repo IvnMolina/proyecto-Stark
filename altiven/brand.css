@@ -1,0 +1,4 @@
+@font-face{font-family:"Source Sans 3";src:url("./assets/source-sans-regular.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Source Sans 3";src:url("./assets/source-sans-semibold.woff2") format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Source Sans 3";src:url("./assets/source-sans-bold.woff2") format("woff2");font-weight:700;font-display:swap}
+:root{--carbon:#151619;--citrine:#d8e45b;--muted:#56616a;--paper:#f5f6f4;--rule:#d7dbd7;--olive:#626b17;--av-font:"Source Sans 3","Segoe UI",Arial,sans-serif}
