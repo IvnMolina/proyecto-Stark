@@ -1,9 +1,9 @@
-import {setupBench} from './fisica.js?v=placa4';
-import {createSurface, bindPointer, home, hit, clamp} from './escena.js?v=placa4';
-import {steps as supportSteps,plateSteps,plateHoles,holeAt,loosePart,target,alignment,atOrigin,tray} from './ensamble.js?v=placa4';
-import {manipulator,normalize} from './gestos.js?v=placa4';
-import * as library from './biblioteca.js?v=placa4';
-import {setupCamera} from './camara.js?v=placa4';
+import {setupBench} from './fisica.js?v=corregir5';
+import {createSurface, bindPointer, home, hit, clamp} from './escena.js?v=corregir5';
+import {steps as supportSteps,plateSteps,plateHoles,holeAt,loosePart,target,alignment,atOrigin,tray} from './ensamble.js?v=corregir5';
+import {manipulator,normalize} from './gestos.js?v=corregir5';
+import * as library from './biblioteca.js?v=corregir5';
+import {setupCamera} from './camara.js?v=corregir5';
 import {prepareImage, sortFiles} from '../../aplicacion/carga-imagenes/imagenes.js';
 
 const byId=id=>document.getElementById(id);
@@ -45,16 +45,18 @@ let flash,error;
 function phase(){
   const taking=!done()&&!state.holding&&!state.reject&&atOrigin(state.part,state.step);
   const label=byId('phase');
-  const status=state.reject?'INTENTA DE NUEVO':done()?'COMPLETO':taking?'TOMA LA PIEZA':'COLOCA LA PIEZA';
+  const status=state.reject?'CORRIGE LA POSICIÓN':done()?'COMPLETO':taking?'TOMA LA PIEZA':'COLOCA LA PIEZA';
   if(label.textContent!==status)label.textContent=status;
   label.style.setProperty('--phase',state.reject?'#e34440':done()?'#4cc582':taking?'#f6cb29':'#39baff');
   const detail=state.plateMode?
     done()?'Los cuatro tornillos están colocados en orden cruzado.':
-    state.reject?'El tornillo vuelve a la bandeja. Repite el paso '+(state.step+1)+'.':
+    state.reject?'Retoma el tornillo marcado en rojo y muévelo al orificio '+(state.step+1)+' ('+plateHoles[state.step].corner+').':
     taking?'Toma el tornillo '+(state.step+1)+' de la fila superior y llévalo al orificio '+plateHoles[state.step].corner+'.':
     steps[state.step][1]:
     done()?'El rodamiento, el eje, la tapa y los tornillos están en su lugar.':
     taking?'Toma la pieza señalada en la bandeja superior y arrástrala hacia la base.':steps[state.step][1].replace('iluminado','azul');
+  const assistText=done()?'Volver a armar':state.reject?'Resaltar destino':'Mostrar encaje';
+  if(byId('assist').textContent!==assistText)byId('assist').textContent=assistText;
   if(byId('task').textContent!==detail)byId('task').textContent=detail;
 }
 function refresh(){
@@ -92,7 +94,7 @@ function refresh(){
   }));
   const name=steps[state.step]?.[0]??'Ensamble completo';
   byId('step-title').textContent=name;
-  byId('assist').textContent=done()?'Volver a armar':'Mostrar encaje';
+  byId('center').hidden=guided&&state.plateMode;
   redraw();
 }
 function pick(x,y){
@@ -104,7 +106,9 @@ function pick(x,y){
       state.wrong=slot;activity('Esa pieza va después. Toma '+steps[state.step][0]+'.');
       clearTimeout(error);error=setTimeout(()=>{state.wrong=-1;repaint();},1150);repaint();return;
     }
-    if(inTray?(slot!==state.step||y>.32):Math.hypot(x-state.part.x,(y-state.part.y)*.625)>.17*Math.max(1,state.part.scale))return;
+    const radius=(state.plateMode ? .087 : .17)*Math.max(1,state.part.scale);
+    if(inTray?(slot!==state.step||y>.32):Math.hypot(x-state.part.x,(y-state.part.y)*.625)>radius)return;
+    state.reject=null;activity('');
     if(state.plateMode&&inTray)Object.assign(state.part,{x,y});
     state.holding=true;state.wrong=-1;state.verified=false;phase();repaint();
     return state.part;
@@ -114,40 +118,44 @@ function pick(x,y){
 }
 function advance(){
   const fitted=steps[state.step][0];
-  state.holding=false;state.verified=true;
+  state.reject=null;state.holding=false;state.verified=true;
   clearTimeout(flash);flash=setTimeout(()=>{state.verified=false;repaint();},650);
   state.step++;state.part=newPart();refresh();
   activity(done()?'Secuencia terminada.':'Listo · '+fitted);
 }
-function rejectScrew(part,hole){
-  const start=performance.now(),origin=tray(state.step),from={...part};
+// Animate the guides only. The screw stays at the last released coordinates.
+function highlightCorrection(){
+  const mark=state.reject;
+  if(!mark)return;
+  if(!state.light)byId('light').click();
+  const start=performance.now();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  state.reject={hole,x:part.x,y:part.y,t:0};
-  state.verified=false;
-  activity((hole<0?'Fuera del orificio.':hole<state.step?'Ese orificio ya tiene un tornillo.':'Orificio incorrecto.')+
-    ' Usa el orificio '+(state.step+1)+' ('+plateHoles[state.step].corner+').');
-  function animate(now){
-    const t=clamp((now-start)/950,0,1);
-    const r=clamp((t-.44)/.56,0,1),mix=reduced?0:r*r*(3-2*r);
-    state.reject.t=reduced?0:t;
-    part.x=from.x+(origin.x-from.x)*mix;
-    part.y=from.y+(origin.y-from.y)*mix;
-    if(t<1)assistFrame=requestAnimationFrame(animate);
-    else{assistFrame=0;state.reject=null;state.part=newPart();}
-    redraw();
+  function pulse(now){
+    if(state.reject!==mark||mark.start!==start||!state.plateMode||!state.assembly)return;
+    const t=clamp((now-start)/1300,0,1);
+    mark.pulse=reduced?0:Math.sin(t*Math.PI*2)**2;
+    repaint();
+    if(!reduced&&t<1)requestAnimationFrame(pulse);
   }
-  assistFrame=requestAnimationFrame(animate);redraw();
+  mark.start=start;requestAnimationFrame(pulse);
+}
+function rejectScrew(hole){
+  state.reject={hole,pulse:0};
+  state.verified=false;
+  activity(hole<0?'El tornillo quedó fuera del orificio.':hole<state.step?'Ese orificio ya tiene un tornillo.':'Orificio incorrecto. El paso sigue pendiente.');
+  redraw();
+  if(state.light)highlightCorrection();
 }
 function drop(part){
   if(!state.assembly||done()||part!==state.part||state.calibrating)return;
   state.holding=false;
   if(atOrigin(part,state.step)){
-    Object.assign(part,tray(state.step));phase();redraw();activity('');return;
+    state.reject=null;Object.assign(part,tray(state.step));phase();redraw();activity('');return;
   }
   if(state.plateMode){
     const hole=holeAt(part);
     if(hole===state.step)advance();
-    else rejectScrew(part,hole);
+    else rejectScrew(hole);
     return;
   }
   phase();repaint();
@@ -156,23 +164,22 @@ function drop(part){
 }
 const gesture=manipulator({pick,redraw,drop,cancel:()=>{state.holding=false;phase();repaint();}});
 function release(){
-  if(state.reject){state.reject=null;state.part=newPart();}
   clearTimeout(flash);clearTimeout(error);state.holding=false;state.wrong=-1;state.verified=false;gesture.release();cancelAnimationFrame(assistFrame);assistFrame=0;
 }
 function interact(kind,point){
   if(state.real||state.calibrating||assistFrame)return;
-  if(kind==='start')activity('');
+  if(kind==='start'&&!state.reject)activity('');
   gesture.interact(kind,point);
 }
 function restart(){
   release();activity('');
-  if(state.assembly){state.step=0;state.part=newPart();}
+  if(state.assembly){state.reject=null;state.step=0;state.part=newPart();}
   else state.objects=home();
   refresh();
 }
 function restore(){
   release();
-  if(state.assembly)state.part=newPart();
+  if(state.assembly){state.reject=null;state.part=newPart();}
   else state.objects[byId('pick').value]=home()[byId('pick').value];
   activity('Pieza en su posición inicial.');phase();redraw();
 }
@@ -184,12 +191,13 @@ function mode(guided,real=false){
 function selectAssembly(plateMode){
   if(state.plateMode===plateMode||state.calibrating)return;
   const moving=!!assistFrame||state.holding;
+  if(state.reject)state.reject.pulse=0;
   release();down=previousTap=null;
-  progress.set(state.plateMode,{step:state.step,part:moving?newPart():state.part});
+  progress.set(state.plateMode,{step:state.step,part:moving&&!state.plateMode?newPart():state.part,reject:state.reject});
   state.plateMode=plateMode;
   steps=plateMode?plateSteps:supportSteps;
   const saved=progress.get(plateMode);
-  state.step=saved?.step??0;state.part=saved?.part??newPart();
+  state.step=saved?.step??0;state.part=saved?.part??newPart();state.reject=saved?.reject??null;
   activity('');refresh();
 }
 byId('bearing').onclick=()=>selectAssembly(false);
@@ -200,7 +208,7 @@ byId('real').onclick=()=>mode(false,true);
 byId('gestures').onclick=()=>byId('guide').showModal();
 byId('undo').onclick=()=>{
   if(!state.step)return;
-  release();state.step--;state.part=newPart();activity('');refresh();
+  release();state.reject=null;state.step--;state.part=newPart();activity('');refresh();
 };
 byId('center').onclick=restore;
 byId('light').onclick=e=>{
@@ -210,6 +218,7 @@ byId('light').onclick=e=>{
 byId('assist').onclick=()=>{
   if(assistFrame||state.calibrating)return;
   if(done()){restart();return;}
+  if(state.reject){highlightCorrection();return;}
   release();activity('');state.holding=true;phase();const start=performance.now(),before={...state.part};
   const {x,y}=state.plateMode?plateHoles[state.step]:target;
   const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?1:1050;
@@ -271,7 +280,7 @@ for(const id of ['angle','zoom'])byId(id).onchange=()=>{
 };
 let previousTap,down;
 canvas.addEventListener('pointerdown',e=>{
-  if(!e.isPrimary||assistFrame||state.calibrating){down=previousTap=null;return;}
+  if(!e.isPrimary||assistFrame||state.calibrating||(state.assembly&&state.plateMode)){down=previousTap=null;return;}
   const x=e.clientX,y=e.clientY,time=performance.now();
   if(previousTap && time-previousTap.time<300 && Math.hypot(x-previousTap.x,y-previousTap.y)<18){
     const box=canvas.getBoundingClientRect();
@@ -297,7 +306,7 @@ canvas.addEventListener('keydown',e=>{
   if(state.calibrating||assistFrame||state.assembly&&done())return;
   const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
   const o=current(),key=e.key.toLowerCase();
-  if(dir){o.x=clamp(o.x+dir[0]*.02,.08,.92);o.y=clamp(o.y+dir[1]*.02,.12,.88);}
+  if(dir){if(state.assembly){state.reject=null;activity('');}o.x=clamp(o.x+dir[0]*.02,.08,.92);o.y=clamp(o.y+dir[1]*.02,.12,.88);}
   else if(key==='q'||key==='e')o.angle=normalize(o.angle+(key==='q'?-5:5));
   else if(['+','=','-'].includes(key))o.scale=clamp((o.scale??1)+(key==='-'?-.1:.1),.45,1.65);
   else if(key==='enter')drop(o);

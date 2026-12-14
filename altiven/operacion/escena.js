@@ -1,4 +1,4 @@
-import { drawAssembly } from './ensamble.js?v=placa4';
+import { drawAssembly } from './ensamble.js?v=corregir5';
 import { CONFIG } from '../../aplicacion/src/config.js';
 
 const LIME = '#d8e45b';
@@ -71,8 +71,9 @@ export function createSurface(canvas) {
     }
     if(state.real){
       c.fillStyle='#000';c.fillRect(0,0,w,h);
-      if(state.cue){
-        const {points,color}=state.cue;
+      for(const cue of [state.cue?.review,state.cue]){
+        if(!cue)continue;
+        const {points,color}=cue;
         c.save();c.lineWidth=Math.max(3,Math.min(w,h)*.006);
         c.strokeStyle=color;c.lineJoin='round';c.beginPath();
         points.forEach(([x,y],i)=>c[i?'lineTo':'moveTo'](x*w,y*h));c.closePath();c.stroke();c.restore();

@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ensamble guiado | ALTIVEN</title>
-  <link rel="stylesheet" href="../brand.css"><link rel="stylesheet" href="operacion.css?v=placa4">
+  <link rel="stylesheet" href="../brand.css"><link rel="stylesheet" href="operacion.css?v=corregir5">
   <script type="importmap">{"imports":{"three":"../../aplicacion/vendor/three/three.module.js","three/addons/":"../../aplicacion/vendor/three/addons/"}}</script>
-  <script type="module" src="operador.js?v=placa4"></script>
+  <script type="module" src="operador.js?v=corregir5"></script>
 </head>
 <body class="operator">
   <header class="op-header"><a href="../" aria-label="ALTIVEN · Volver a la demo"><img src="../assets/altiven.svg" alt="ALTIVEN"></a><a href="https://altiven.odoo.com/proyectos/video-mapping-industrial" id="return" target="_top">Volver a ALTIVEN</a></header>
@@ -20,9 +20,9 @@
     <dialog id="guide"><h2>Guía de gestos</h2>
       <h3>Ensamble guiado</h3><p>Toma la pieza amarilla de la bandeja superior. Al levantarla se apaga el origen y se marca el destino en azul. Verde indica un encaje correcto. En «Mesa física» puedes enseñar el montaje con piezas reales.</p>
       <h3>Placa con tornillos</h3>
-      <p>Toma los tornillos de izquierda a derecha. Sigue los números en diagonal sobre la placa. Si eliges otro orificio, verás una marca roja y el tornillo volverá a la bandeja.</p>
+      <p>Toma los tornillos de izquierda a derecha. Sigue los números en diagonal sobre la placa. Si te equivocas, el tornillo se queda donde lo soltaste. Retómalo en la marca roja y llévalo al orificio azul. «Resaltar destino» ilumina el lugar correcto sin mover la pieza.</p>
       <h3>Pantalla táctil y mouse</h3>
-      <p>Arrastra la pieza al contorno y suéltala para comprobar el encaje. Toca dos veces la pieza para centrarla en su posición inicial.</p>
+      <p>Arrastra la pieza al contorno y suéltala para comprobar el encaje. En el soporte con rodamiento, toca dos veces la pieza para devolverla a su posición inicial.</p>
       <p>Con dos dedos, gira, separa o junta para cambiar la orientación y el tamaño. Con el mouse, usa la rueda para acercar y Mayús + rueda para girar.</p>
       <h3>Con la cámara activa</h3>
       <p>Apunta con la mano. Junta el pulgar y el índice sobre la pieza para tomarla. Mueve la mano, gira la muñeca y abre la pinza para soltar.</p>
@@ -75,7 +75,7 @@
         <ol><li>Fija la cámara arriba de la placa y usa iluminación estable. Si tienes proyector, abre la proyección en pantalla completa y calibra antes de aprender.</li>
         <li>Agrega las piezas en orden. Dibuja cada origen y destino arrastrando sobre el video. Evita incluir otras piezas. Los destinos pueden coincidir para montajes por capas.</li>
         <li>En «Aprender montaje», captura la mesa inicial y el resultado correcto de cada paso sin manos en la imagen. La receta guarda pequeñas muestras de las zonas en este navegador.</li>
-        <li>Desarma, repón las piezas y pulsa «Iniciar ciclo». Toma la pieza amarilla, colócala en la zona azul y retira las manos. Verde confirma el paso. Rojo pide devolver una pieza y naranja pide ajustar.</li></ol>
+        <li>Desarma, repón las piezas y pulsa «Iniciar ciclo». Toma la pieza amarilla, colócala en la zona azul y retira las manos. Verde confirma el paso. El rojo señala una zona que debes revisar. Si también ves azul, mueve la pieza al destino azul. El naranja pide ajustar la posición.</li></ol>
         <p>La cámara compara el aspecto visible. Comprueba el ajuste mecánico por separado. Si cambian la cámara, la luz o la placa, vuelve a aprender el montaje.</p>
       </details>
       <details class="notes"><summary>Últimos ciclos completados</summary><ol id="history"></ol></details>

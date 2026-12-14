@@ -55,6 +55,12 @@ export function createCycle(recipe){
   let index=0,phase='prepare',errors=0,start=null,end=null;
   let touched=-Infinity,visited=-Infinity,last=-Infinity,fault='',previous,priorPhase='',wrongZone=-1,armed=false;
   const timers=new Map();
+  // Compare only distinct destinations against their own pre-pick image.
+  // Shared destinations are allowed for assemblies built up in layers.
+  const destinations=steps.map(({goal},i)=>steps.flatMap((other,j)=>
+    i!==j&&goal&&other.goal&&!intersects(goal,other.goal)?[2*j+1]:[]));
+  let initial=[],misplaced=null;
+  const reached=new Set();
   function holds(key,ok,t,ms){
     if(!ok){timers.delete(key);return false;}
     if(!timers.has(key))timers.set(key,t);
@@ -88,6 +94,8 @@ export function createCycle(recipe){
       if(!holds('ready',ready&&base&&stableDst&&stableSrc,t,450))
         return result('Coloca las piezas pendientes en sus orígenes, revisa la base y retira las manos.',null,'yellow');
       if(start===null)start=t;
+      initial=samples.map((a,i)=>blocked[i]?null:a);
+      reached.clear();misplaced=null;
       phase='pick';armed=true;resetEvidence();
     }
     if(phase==='pick'){
@@ -95,7 +103,10 @@ export function createCycle(recipe){
       if(atSource&&armed)touched=t;
       if(stableSrc&&absent&&t-touched>=3500)armed=false;
     }
-    if(atDestination&&(phase==='place'||t-touched<3500))visited=t;
+    if(phase==='place'||t-touched<3500){
+      if(atDestination)visited=t;
+      for(const i of destinations[index])if(blocked[i])reached.add(i);
+    }
     let wrong=-1;
     for(let j=index+1;j<steps.length;j++){
       const other=steps[j].ref;
@@ -119,11 +130,33 @@ export function createCycle(recipe){
       phase='place';timers.clear();
     }
     if(holds('returned',stableSrc&&present,t,300)){
+      reached.clear();misplaced=null;
       phase='pick';armed=true;resetEvidence();return result('Pieza devuelta. Tómala de nuevo.',src,'yellow');
+    }
+    // Keep the red outline until the other destination is clear again.
+    // A hand covering a region is never evidence that it was corrected.
+    let pending=false;
+    for(const i of reached){
+      if(!initial[i])continue;
+      const clear=!blocked[i]&&still(i);
+      const changed=difference(samples[i],initial[i])>tolerance;
+      if(misplaced===i){
+        if(holds('cleared',clear&&!changed,t,220)){
+          misplaced=null;timers.delete('cleared');timers.delete('misplaced'+i);reached.delete(i);
+        }
+      }else if(misplaced===null){
+        if(holds('misplaced'+i,clear&&changed&&stableSrc&&absent,t,400))misplaced=i;
+        pending ||= changed||!clear;
+      }
+    }
+    if(misplaced!==null){
+      timers.delete('fit');
+      const warning=result('Revisa la zona roja. Coloca '+step.name+' en la zona azul y retira las manos.',dst,'blue','position'+misplaced);
+      return {...warning,review:misplaced};
     }
     const seen=t-visited<4500;
     const othersReady=steps.every((s,j)=>j<=index||(!blocked[2*j]&&match(2*j,s.ref.full,s.ref.empty)));
-    if(holds('fit',othersReady&&seen&&stableDst&&stableSrc&&installed&&absent,t,500)){
+    if(holds('fit',!pending&&othersReady&&seen&&stableDst&&stableSrc&&installed&&absent,t,500)){
       phase='ok';timers.clear();holds('next',true,t,600);
       return result('Colocación confirmada.',dst,'green');
     }

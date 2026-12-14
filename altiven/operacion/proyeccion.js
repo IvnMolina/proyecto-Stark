@@ -1,4 +1,4 @@
-import { createSurface,bindPointer } from './escena.js?v=placa4';
+import { createSurface,bindPointer } from './escena.js?v=corregir5';
 const canvas=document.querySelector('#surface'),surface=createSurface(canvas),status=document.querySelector('#connection');
 const session=new URLSearchParams(location.search).get('sesion');
 const channel=window.self!==window.top && session && 'BroadcastChannel' in window ? new BroadcastChannel('altiven-proyeccion-'+session) : null;

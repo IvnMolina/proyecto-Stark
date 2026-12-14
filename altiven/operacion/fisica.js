@@ -1,4 +1,4 @@
-import {sampler,regions,intersects,handOver,teach,createCycle,difference} from './deteccion.js?v=placa4';
+import {sampler,regions,intersects,handOver,teach,createCycle,difference} from './deteccion.js?v=corregir5';
 import {applyHomography} from '../../aplicacion/src/calibration.js';
 
 const colors={yellow:'#ffdc38',blue:'#39c0ff',orange:'#ff9435',green:'#57ee95',red:'#ff565a'};
@@ -118,14 +118,18 @@ export function setupBench({state,repaint,connected}){
     note(selected?'Ahora dibuja el destino sobre la placa.':'Zona guardada. Revisa los recuadros antes de aprender.');
     invalidate();zoneList();
   };
-  function publish(box,color){
-    let cue=null;
+  function outline(box,color){
     if(box&&calibration&&connected()){
       const {x,y,w,h}=box,p=.012;
       const points=[[x-p,y-p],[x+w+p,y-p],[x+w+p,y+h+p],[x-p,y+h+p]].map(([u,v])=>applyHomography(calibration,u,v));
-      if(points.every(a=>a.every(n=>n>=0&&n<=1)))cue={points,color:colors[color]};
+      if(points.every(a=>a.every(n=>n>=0&&n<=1)))return {points,color:colors[color]};
       else note('La zona sale de la proyección. Ajusta el encuadre o vuelve a calibrar.');
     }
+    return null;
+  }
+  function publish(box,color,review){
+    const cue=outline(box,color);
+    if(cue&&review)cue.review=outline(review,'red');
     if(JSON.stringify(cue)!==JSON.stringify(state.cue)){state.cue=cue;repaint();}
   }
   function draw(){
@@ -151,7 +155,10 @@ export function setupBench({state,repaint,connected}){
       if(drag)rect(box(drag.start,drag.end),selected.key==='source'?'yellow':'blue');
     }else if(stage==='learn'&&lesson>=0){
       const s=recipe.steps[lesson];rect(s.source,'yellow','Origen');rect(s.goal,'blue','Destino');
-    }else if(guide)rect(guide.box,guide.color,guide.label);
+    }else if(guide){
+      if(guide.review)rect(guide.review,'red','Revisar');
+      rect(guide.box,guide.color,guide.label);
+    }
   }
   function change(stageName){
     stage=stageName;guide=drag=selected=null;pending=false;before=previous=null;cycle=null;
@@ -215,8 +222,8 @@ export function setupBench({state,repaint,connected}){
         if(el('session-title').textContent!==title)el('session-title').textContent=title;
         instruct(r.message);
         el('duration').textContent=time(r.elapsed);el('faults').textContent=r.errors;
-        guide=r.zone==null?null:{box:boxes[r.zone],color:r.color,label:r.color==='red'?'Revisar':label};
-        publish(guide?.box,guide?.color);
+        guide=r.zone==null?null:{box:boxes[r.zone],review:boxes[r.review],color:r.color,label:r.color==='red'?'Revisar':label};
+        publish(guide?.box,guide?.color,guide?.review);
         if(r.phase==='done'){
           stage='done';el('vision-state').textContent='Ciclo completo';el('repeat').hidden=false;
           log.unshift({id:recipe.id,name:recipe.name,date:Date.now(),elapsed:r.elapsed,errors:r.errors});

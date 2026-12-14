@@ -212,29 +212,40 @@ function drawPlate(c,state,inTray){
     circle(c,24,'#162127','#45535c',2);circle(c,19,'#101619','#77848c',1);
     if(i<step)screwHead(c);
     const failed=reject?.hole===i;
-    const active=i===step&&light&&!inTray&&!reject;
-    if(failed||active||i<step){
-      const color=failed?red:i<step||hovering===i?green:blue;
-      c.shadowColor=color;c.shadowBlur=failed?18:10;
-      circle(c,failed?40+5*Math.sin(reject.t*4*Math.PI):38,null,color,failed||active?6:3);
+    const active=i===step&&light&&!inTray;
+    if(!failed&&(active||i<step)){
+      const color=i<step||hovering===i?green:blue;
+      c.shadowColor=color;c.shadowBlur=10;
+      const glow=active&&reject?reject.pulse:0;
+      circle(c,38+6*glow,active&&reject?'#249ee947':null,color,active?6:3);
+      if(active&&reject){
+        c.shadowColor='transparent';
+        label(c,String(i+1),0,10,'#e4f6ff',29);
+      }
       c.shadowColor='transparent';
     }
     const side=x<.5?1:-1;
-    label(c,String(i+1),side*62,9,'#243039',27);
+    if(!active||!reject)label(c,String(i+1),side*62,9,'#243039',27);
     c.restore();
   });
   if(!complete&&!inTray){
-    const dx=reject?Math.sin(reject.t*10*Math.PI)*9*(1-reject.t):0;
-    screw(c,part.x*800+dx,part.y*500,part.angle,part.scale);
+    const px=part.x*800,py=part.y*500;
     if(reject){
-      c.save();c.translate(reject.x*800,reject.y*500);
-      circle(c,24,'#c73935','#ffbbb7',2);
-      c.strokeStyle='#fff';c.lineWidth=5;c.lineCap='round';
-      c.beginPath();c.moveTo(-9,-9);c.lineTo(9,9);c.moveTo(9,-9);c.lineTo(-9,9);c.stroke();c.restore();
+      c.save();c.translate(px,py);
+      const radius=49*Math.max(1,part.scale);
+      c.shadowBlur=12;c.shadowColor=red;
+      circle(c,radius+reject.pulse*5,'#ff3b3426',red,4);
+      c.shadowColor='transparent';
+      const side=px>400?1:-1;
+      c.translate(side*Math.min(radius*1.14,px-20,780-px),-Math.min(py-21,radius*.67));
+      circle(c,18,'#bf342e','#ffd2ca',2);
+      c.strokeStyle='#fff';c.lineWidth=4;c.lineCap='round';
+      c.beginPath();c.moveTo(-7,-7);c.lineTo(7,7);c.moveTo(7,-7);c.lineTo(-7,7);c.stroke();c.restore();
     }
+    screw(c,px,py,part.angle,part.scale);
   }
   const success=hovering===step;
-  const message=complete?'ENSAMBLE COMPLETO':reject?'POSICIÓN INCORRECTA':verified?'ENCAJE CORRECTO':
+  const message=complete?'ENSAMBLE COMPLETO':reject?'MUEVE EL TORNILLO AL ORIFICIO '+(step+1):verified?'ENCAJE CORRECTO':
     inTray?'TOMA · TORNILLO '+(step+1):success?'SUELTA EL TORNILLO':'COLOCA EN EL ORIFICIO '+(step+1);
   label(c,message,400,487,reject?red:complete||verified||success?green:!light?'#fff':inTray?amber:blue,22);
 }
