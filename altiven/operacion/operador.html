@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Operador de video mapping · ALTIVEN</title>
+  <link rel="stylesheet" href="../brand.css"><link rel="stylesheet" href="operacion.css">
+  <script type="importmap">{"imports":{"three":"../../aplicacion/vendor/three/three.module.js","three/addons/":"../../aplicacion/vendor/three/addons/"}}</script>
+  <script type="module" src="operador.js"></script>
+</head>
+<body class="operator">
+  <header class="op-header"><a href="../" aria-label="ALTIVEN · Volver a la demo"><img src="../assets/altiven.svg" alt="ALTIVEN"></a><a href="../">Volver a la demo <span aria-hidden="true">↗</span></a></header>
+  <main class="op-main">
+    <div class="op-intro"><div><p class="eyebrow">VIDEO MAPPING INDUSTRIAL</p><h1>Mesa de proyección</h1><p>Mueve las piezas, carga un plano o presenta la mesa en una segunda pantalla.</p></div>
+    <button class="op-btn primary" id="open-table">Abrir proyección <span aria-hidden="true">↗</span></button></div>
+    <div class="console">
+      <section class="view" aria-labelledby="surface-title"><div class="section-head"><h2 id="surface-title">Vista de la mesa</h2><span id="mode-tag">Simulación</span></div>
+        <canvas id="surface" width="960" height="600" tabindex="0" aria-label="Mesa interactiva. Arrastra las piezas. Con teclado elige un objeto abajo y usa las flechas para moverlo."></canvas>
+        <div class="view-tools"><span id="table-status" role="status">Vista local</span><button id="reset" class="op-link">Restablecer posiciones</button></div>
+        <p id="action-status" class="feedback" role="status" aria-live="polite"></p>
+      </section>
+      <aside class="controls">
+        <section><h2>Objetos en la mesa</h2><label for="pick">Objeto activo</label><select id="pick"><option value="cube">Cubo</option><option value="plan">Plano</option></select>
+          <label for="angle">Giro <output id="deg" for="angle">0°</output></label><input id="angle" type="range" min="-180" max="180" value="0" step="1">
+          <p class="help">Arrastra un objeto con el dedo o el mouse. Con el teclado, usa las flechas sobre la mesa.</p></section>
+        <section><h2>Archivos del proyecto</h2>
+          <label for="planes">Imagen del plano</label><select id="planes"><option value="">Plano de ejemplo</option></select>
+          <label class="file-button">Agregar imágenes<input id="image-upload" type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"></label>
+          <label for="models">Modelo 3D</label><select id="models"><option value="">Sin modelo</option></select>
+          <label class="file-button">Agregar STL u OBJ<input id="model-upload" type="file" multiple accept=".stl,.obj"></label>
+          <p class="help">Tus archivos se procesan en este navegador.</p></section>
+      </aside>
+    </div>
+    <section class="camera-section" aria-labelledby="cam-title"><div class="cam-intro"><div><p class="eyebrow">OPERACIÓN CON CÁMARA</p><h2 id="cam-title">Cámara y calibración</h2>
+        <p>Usa una webcam para mover las piezas juntando el pulgar y el índice.</p></div><button class="op-btn" id="camera-toggle">Activar cámara</button></div>
+      <p id="camera-status" class="cam-status" role="status">La cámara está apagada.</p>
+      <div class="camera-layout" id="camera-tools" hidden>
+        <div><div class="video-frame"><video id="video" muted playsinline></video></div><p id="hand-stats" class="help"></p></div>
+        <div><label for="camera-choice">Cámara</label><select id="camera-choice"></select>
+          <h3>Alinear con el proyector</h3><p class="help">Abre la proyección en la pantalla de destino y ponla en pantalla completa antes de calibrar.</p>
+          <div class="cal-buttons"><button class="op-btn" id="auto">Automática</button><button class="op-btn" id="manual">Cuatro puntos</button><button class="op-btn" id="mirror">Modo espejo</button><button class="op-btn" id="cancel" hidden>Cancelar</button></div>
+          <p id="cal-status" role="status" class="cam-status"></p></div></div>
+    </section>
+  </main>
+</body></html>
