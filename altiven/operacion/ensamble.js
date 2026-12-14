@@ -4,15 +4,21 @@ export const steps = [
   ['Tapa', 'Centra la tapa y gira hasta que coincidan los cuatro orificios.'],
   ['Tornillos', 'Haz coincidir los cuatro tornillos con los orificios de la tapa.']
 ];
-export const target = {x: .315, y: .5};
+export const target = {x:.5,y:.657};
+export const tray=i=>({x:(i+.5)/4,y:.158});
 export function loosePart(index) {
-  return {x: .78, y: .5, angle: index === 2 ? 30 : 0, scale: 1};
+  return {...tray(index%4),angle:index===2?30:0,scale:1};
+}
+export function atOrigin(part,i){
+  const start=tray(i);
+  return Math.hypot(part.x-start.x,(part.y-start.y)*.625)<.067;
 }
 export function alignment(part,step){
-  const distance = Math.hypot(part.x-target.x,(part.y-target.y)*.625);
-  if (distance>.079) return 'Acerca la pieza al centro de la guía iluminada.';
-  if (step>=2 && Math.abs(part.angle-90*Math.round(part.angle/90))>12)
-    return 'Gira la pieza hasta alinear los orificios con la guía.';
+  const distance=Math.hypot(part.x-target.x,(part.y-target.y)*.625);
+  if(distance>.075)return 'Lleva la pieza al centro de la base.';
+  if(step>=2 && Math.abs(part.angle-90*Math.round(part.angle/90))>12)
+    return 'Gira la pieza para alinear los orificios.';
+  if(Math.abs(part.scale-1)>.15)return 'Ajusta el tamaño a 100 % para encajar la pieza.';
   return '';
 }
 
@@ -84,23 +90,45 @@ function component(c,i){
   if(i===2){plate(c,101,8,54);circle(c,54,null,'#343e44',3);circle(c,60,null,'#eff3f1',2);}
   if(i===3)bolts(c);
 }
-function guide(c,i,aligned){
-  c.save();c.lineWidth=3;c.shadowColor=lime;c.shadowBlur=10;c.strokeStyle=lime;
-  if(!aligned)c.setLineDash([9,5]);
-  if(i<2)circle(c,i===0?76:30,'rgba(207,229,70,.12)',lime,3);
+const amber='#ffdb4e',blue='#53c8ff',green='#69e8a0',red='#ff7771',orange='#ffad59';
+function outline(c,x,y,w,h,color,filled=false){
+  c.save();c.beginPath();c.roundRect(x,y,w,h,11);
+  if(filled){c.fillStyle=color+'14';c.fill();}
+  c.strokeStyle=color;c.lineWidth=3;c.shadowColor=color;c.shadowBlur=10;c.stroke();c.restore();
+}
+function label(c,text,x,y,color,size=19){
+  c.font='600 '+size+'px "Source Sans 3", Arial, sans-serif';c.textAlign='center';c.fillStyle=color;c.fillText(text,x,y);
+}
+function guide(c,i,color){
+  c.save();c.shadowColor=color;c.shadowBlur=12;c.setLineDash([9,4]);
+  if(i<2)circle(c,i===0?78:33,color+'30',color,4);
   else{
-    if(i===2){c.beginPath();c.roundRect(-101,-101,202,202,22);c.stroke();}
-    for(const [x,y] of screws){c.save();c.translate(x,y);circle(c,14,'rgba(216,228,91,.21)',lime,3);c.restore();}
+    if(i===2)outline(c,-105,-105,210,210,color);
+    for(const [x,y] of screws){c.save();c.translate(x,y);circle(c,17,color+'36',color,4);c.restore();}
   }
   c.restore();
 }
-function label(c,text,x,y,color){
-  c.font='600 18px "Source Sans 3", Arial, sans-serif';c.textAlign='center';c.fillStyle=color;c.fillText(text,x,y);
+function drawPart(c,i,x,y,scale,angle=0){
+  c.save();c.translate(x,y);c.scale(scale,scale*.84);c.rotate(angle*Math.PI/180);
+  if(i===0)circle(c,68,'#182125');component(c,i);c.restore();
 }
 export function drawAssembly(c,w,h,state){
-  c.save();c.scale(w/800,h/500);
-  const {step,part,light}=state,finished=step===steps.length;
+  c.save();
+  const k=Math.min(w/800,h/500);
+  c.translate((w-800*k)/2,(h-500*k)/2);c.scale(k,k);
+  const {step,part,light,holding,wrong,verified}=state,finished=step===steps.length;
   const x=target.x*800,y=target.y*500;
+  const inTray=!finished&&!holding&&atOrigin(part,step);
+  for(let i=0;i<steps.length;i++){
+    const cx=tray(i).x*800,cy=tray(i).y*500;
+    const selected=i===step&&inTray&&light;
+    c.fillStyle='#202829';c.beginPath();c.roundRect(cx-89,13,178,145,10);c.fill();
+    const color=i===wrong?red:i<step?green:selected?amber:'#b4bec1';
+    if(selected||i===wrong)outline(c,cx-89,13,178,145,color,true);
+    if(i<step)label(c,'✓',cx,93,green,46);
+    else if(i!==step||inTray)drawPart(c,i,cx,cy,[.73,1.02,.43,.55][i],i===step?part.angle:0);
+    label(c,steps[i][0].toUpperCase(),cx,144,color,20);
+  }
   c.save();c.translate(x,y);c.scale(1,.84);
   c.shadowColor='#0009';c.shadowBlur=18;c.shadowOffsetY=13;
   c.fillStyle='#20272b';c.fillRect(-119,-119,238,238);c.shadowColor='transparent';
@@ -109,26 +137,17 @@ export function drawAssembly(c,w,h,state){
   if(step>=3)component(c,2);
   if(step>=2)axle(c);
   if(finished)bolts(c);
-  if(light&&!finished)guide(c,step,!alignment(part,step));
+  if(finished||verified)outline(c,-136,-136,272,299,green);
   c.restore();
-  if(!finished){
-    c.save();c.strokeStyle='#909c9e';c.lineWidth=2;c.setLineDash([5,8]);
-    c.beginPath();c.moveTo(472,250);c.lineTo(408,250);c.stroke();
-    c.setLineDash([]);c.beginPath();c.moveTo(420,240);c.lineTo(408,250);c.lineTo(420,260);c.stroke();c.restore();
-    label(c,'BASE',x,433,'#cbd3d6');
-    label(c,steps[step][0].toUpperCase(),624,433,lime);
-    c.save();c.translate(part.x*800,part.y*500);c.scale(part.scale,part.scale*.84);
-    c.rotate(part.angle*Math.PI/180);
-    if(step===0)circle(c,68,'#182125');
-    component(c,step);
-    c.restore();
-    if(Math.abs(part.x-target.x)<.1 && light){
-      c.save();c.translate(x,y);c.scale(1,.84);guide(c,step,!alignment(part,step));c.restore();
+  const near=!finished&&Math.hypot(part.x-x/800,(part.y-y/500)*.625)<.075;
+  const color=near?(alignment(part,step)?orange:green):blue;
+  if(!finished&&!inTray){
+    drawPart(c,step,part.x*800,part.y*500,part.scale,part.angle);
+    if(light){
+      c.save();c.translate(x,y);c.scale(1,.84);guide(c,step,color);c.restore();
     }
-  }else{
-    label(c,'ENSAMBLE COMPLETO',x,433,lime);
-    c.save();c.translate(607,250);circle(c,52,'#d8e45b');
-    c.beginPath();c.moveTo(-22,-1);c.lineTo(-6,15);c.lineTo(25,-18);c.strokeStyle='#151619';c.lineWidth=7;c.stroke();c.restore();
   }
+  const text=finished?'ENSAMBLE COMPLETO':verified?'ENCAJE CORRECTO':inTray?'TOMA · '+steps[step][0].toUpperCase():near?(color===green?'SUELTA LA PIEZA':'AJUSTA LA PIEZA'):'COLOCA EN LA BASE';
+  label(c,text,400,487,verified||finished?green:!light?'#ebf1f1':inTray?amber:color,22);
   c.restore();
 }

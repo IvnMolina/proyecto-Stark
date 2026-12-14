@@ -1,4 +1,4 @@
-import { clamp } from './escena.js?v=ensamble2';
+import { clamp } from './escena.js?v=mesa3';
 export const normalize = angle => ((angle+180)%360+360)%360-180;
 const degrees=angle=>angle*180/Math.PI;
 const segment=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,
@@ -6,7 +6,7 @@ const segment=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,
   angle:Math.atan2((b.y-a.y)*.625,b.x-a.x)});
 
 // Re-anchor whenever the user adds or lifts a hand, avoiding jumps.
-export function manipulator({pick,redraw,drop}){
+export function manipulator({pick,redraw,drop,cancel=()=>{}}){
   const points=new Map();
   let anchor,object;
   function measure(){
@@ -22,7 +22,7 @@ export function manipulator({pick,redraw,drop}){
     if(kind==='end'||kind==='cancel'){
       if(!points.delete(p.id))return;
       if(points.size)remember();
-      else{const moved=object;release();if(kind==='end')drop(moved);}
+      else{const moved=object;release();if(kind==='end')drop(moved);else cancel();}
       return;
     }
     if(!Number.isFinite(p.x)||!Number.isFinite(p.y))return;

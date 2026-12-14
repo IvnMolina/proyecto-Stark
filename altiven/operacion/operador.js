@@ -1,14 +1,15 @@
-import {createSurface, bindPointer, home, hit, clamp} from './escena.js?v=ensamble2';
-import {steps,loosePart,target,alignment} from './ensamble.js';
-import {manipulator,normalize} from './gestos.js';
-import * as library from './biblioteca.js';
-import {setupCamera} from './camara.js?v=ensamble2';
+import {setupBench} from './fisica.js?v=mesa3';
+import {createSurface, bindPointer, home, hit, clamp} from './escena.js?v=mesa3';
+import {steps,loosePart,target,alignment,atOrigin,tray} from './ensamble.js?v=mesa3';
+import {manipulator,normalize} from './gestos.js?v=mesa3';
+import * as library from './biblioteca.js?v=mesa3';
+import {setupCamera} from './camara.js?v=mesa3';
 import {prepareImage, sortFiles} from '../../aplicacion/carga-imagenes/imagenes.js';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('surface'),surface=createSurface(canvas);
 const state={objects:home(),modelVisible:false,cursors:[],calibrating:false,marker:null,
-  assembly:true,step:0,part:loosePart(0),light:true};
+  real:false,cue:null,holding:false,wrong:-1,verified:false,assembly:true,step:0,part:loosePart(0),light:true};
 const session=crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
 const picked={image:null,model:null},revision={image:0,model:0};
 const embedded=window.self!==window.top;
@@ -29,6 +30,7 @@ function render(){
 function repaint(){if(!frame)frame=requestAnimationFrame(render);}
 function redraw(){
   const item=current();
+  if(state.assembly)phase();
   byId('angle').value=Math.round(item.angle);
   byId('deg').value=byId('angle').value+'°';
   byId('zoom').value=Math.round((item.scale??1)*100);
@@ -36,8 +38,29 @@ function redraw(){
   repaint();
 }
 function setActive(key){byId('pick').value=key;redraw();}
+let flash,error;
+function phase(){
+  const taking=!done()&&!state.holding&&atOrigin(state.part,state.step);
+  const label=byId('phase');
+  const status=done()?'COMPLETO':taking?'TOMA LA PIEZA':'COLOCA LA PIEZA';
+  if(label.textContent!==status)label.textContent=status;
+  label.style.setProperty('--phase',done()?'#4cc582':taking?'#f6cb29':'#39baff');
+  const detail=done()?'El rodamiento, el eje, la tapa y los tornillos están en su lugar.':
+    taking?'Toma la pieza señalada en la bandeja superior y arrástrala hacia la base.':steps[state.step][1].replace('iluminado','azul');
+  if(byId('task').textContent!==detail)byId('task').textContent=detail;
+}
 function refresh(){
   const guided=state.assembly;
+  byId('physical').hidden=!state.real;byId('virtual').hidden=state.real;
+  byId('real').setAttribute('aria-pressed',String(state.real));
+  byId('gestures').hidden=state.real;
+  byId('camera-tip').textContent=state.real?'Fija la cámara sobre la mesa. El video se procesa en este navegador.':'Junta pulgar e índice para tomar la pieza. Gira la muñeca o usa las dos manos para cambiar el tamaño.';
+  if(state.real){
+    byId('guided').setAttribute('aria-pressed','false');byId('free').setAttribute('aria-pressed','false');
+    byId('heading').textContent='Mesa física';
+    byId('subhead').textContent='Enseña el montaje con tus piezas y sigue las guías de luz paso a paso.';
+    repaint();return;
+  }
   for(const id of ['files','object-title','object-picker'])byId(id).hidden=guided;
   byId('sequence').hidden=!guided;
   byId('transform').hidden=guided&&done();
@@ -55,15 +78,22 @@ function refresh(){
     li.setAttribute('aria-label',name+(index<state.step?' · listo':''));
     return li;
   }));
-  const [name,instruction]=steps[state.step]??['Ensamble completo','El rodamiento, el eje, la tapa y los tornillos están en su lugar.'];
+  const name=steps[state.step]?.[0]??'Ensamble completo';
   byId('step-title').textContent=name;
-  byId('task').textContent=instruction;
   byId('assist').textContent=done()?'Volver a armar':'Mostrar encaje';
   redraw();
 }
 function pick(x,y){
   if(state.assembly){
-    if(done()||Math.hypot(x-state.part.x,(y-state.part.y)*.625)>.2*Math.max(1,state.part.scale))return;
+    if(done())return;
+    const inTray=atOrigin(state.part,state.step)&&!state.holding;
+    const slot=Math.floor(x*4);
+    if(inTray&&y<.32&&slot>state.step&&slot<steps.length){
+      state.wrong=slot;activity('Esa pieza va después. Toma '+steps[state.step][0]+'.');
+      clearTimeout(error);error=setTimeout(()=>{state.wrong=-1;repaint();},1150);repaint();return;
+    }
+    if(inTray?(slot!==state.step||y>.32):Math.hypot(x-state.part.x,(y-state.part.y)*.625)>.17*Math.max(1,state.part.scale))return;
+    state.holding=true;state.wrong=-1;state.verified=false;phase();repaint();
     return state.part;
   }
   const key=hit(state,x,y);
@@ -71,20 +101,27 @@ function pick(x,y){
 }
 function advance(){
   const fitted=steps[state.step][0];
+  state.holding=false;state.verified=true;
+  clearTimeout(flash);flash=setTimeout(()=>{state.verified=false;repaint();},650);
   state.step++;state.part=loosePart(state.step);refresh();
   activity(done()?'Secuencia terminada.':'Listo · '+fitted);
 }
 function drop(part){
   if(!state.assembly||done()||part!==state.part||state.calibrating)return;
+  state.holding=false;
+  if(atOrigin(part,state.step)){
+    Object.assign(part,tray(state.step));phase();redraw();activity('');return;
+  }
+  phase();repaint();
   const warning=alignment(part,state.step);
   if(warning)activity(warning);else advance();
 }
-const gesture=manipulator({pick,redraw,drop});
+const gesture=manipulator({pick,redraw,drop,cancel:()=>{state.holding=false;phase();repaint();}});
 function release(){
-  gesture.release();cancelAnimationFrame(assistFrame);assistFrame=0;
+  clearTimeout(flash);clearTimeout(error);state.holding=false;state.wrong=-1;state.verified=false;gesture.release();cancelAnimationFrame(assistFrame);assistFrame=0;
 }
 function interact(kind,point){
-  if(state.calibrating||assistFrame)return;
+  if(state.real||state.calibrating||assistFrame)return;
   if(kind==='start')activity('');
   gesture.interact(kind,point);
 }
@@ -98,13 +135,16 @@ function restore(){
   release();
   if(state.assembly)state.part=loosePart(state.step);
   else state.objects[byId('pick').value]=home()[byId('pick').value];
-  activity('Pieza en su posición inicial.');redraw();
+  activity('Pieza en su posición inicial.');phase();redraw();
 }
-function mode(guided){
-  release();state.assembly=guided;activity('');refresh();
+function mode(guided,real=false){
+  if(state.calibrating){byId('cal-status').scrollIntoView({block:'center'});return;}
+  if(state.real===real&&(real||state.assembly===guided))return;
+  release();state.real=real;state.cursors=[];bench.reset();state.assembly=guided;activity('');refresh();
 }
 byId('guided').onclick=()=>mode(true);
 byId('free').onclick=()=>mode(false);
+byId('real').onclick=()=>mode(false,true);
 byId('gestures').onclick=()=>byId('guide').showModal();
 byId('undo').onclick=()=>{
   if(!state.step)return;
@@ -118,7 +158,7 @@ byId('light').onclick=e=>{
 byId('assist').onclick=()=>{
   if(assistFrame||state.calibrating)return;
   if(done()){restart();return;}
-  release();const start=performance.now(),before={...state.part};
+  release();state.holding=true;phase();const start=performance.now(),before={...state.part};
   const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?1:1050;
   function animate(now){
     const t=clamp((now-start)/duration,0,1),s=t*t*(3-2*t);
@@ -140,7 +180,8 @@ function command(action){
   if(action==='light')byId('light').click();
   if(action==='check')drop(state.part);
 }
-const camera=setupCamera({state,repaint,interact,release,command,target:()=>connected&&projection&&!projection.closed?geometry:null});
+const bench=setupBench({state,repaint,connected:()=>connected});
+const camera=setupCamera({state,bench,repaint,interact,release,command,target:()=>connected&&projection&&!projection.closed?geometry:null});
 function disconnected(){
   connected=false;geometry=null;release();camera.targetChanged();byId('table-status').textContent='';
 }

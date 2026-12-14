@@ -1,9 +1,9 @@
-import { heldCommand } from './gestos.js';
+import { heldCommand } from './gestos.js?v=mesa3';
 import { applyHomography, calibrationFromPoints, MIRROR, findMarkers } from '../../aplicacion/src/calibration.js';
 import { createMotion } from '../../aplicacion/src/motion.js';
 import { createGesture } from '../../aplicacion/src/gesture.js';
 
-export function setupCamera({state,repaint,interact,release,target,command}){
+export function setupCamera({state,bench,repaint,interact,release,target,command}){
   const get=id=>document.getElementById(id),video=get('video'),toggle=get('camera-toggle');
   const select=get('camera-choice'),status=get('camera-status'),info=get('cal-status'),stats=get('hand-stats');
   const motion=createMotion(),gesture=createGesture(),detectCommand=heldCommand();
@@ -14,6 +14,7 @@ export function setupCamera({state,repaint,interact,release,target,command}){
     get('mirror').disabled=!active||state.calibrating;get('cancel').hidden=!state.calibrating;
   };
   function cancel(){
+    if(state.real)bench.reset();
     detectCommand(null,0);calVersion++;manualPoints=null;video.classList.remove('manual');state.calibrating=false;state.marker=null;
     enableCalibration(!!camera);motion.reset();gesture.reset();release();state.cursors=[];repaint();
   }
@@ -42,6 +43,14 @@ export function setupCamera({state,repaint,interact,release,target,command}){
   }
   function hands(frame){
     if(state.calibrating)return;
+    if(state.real){
+      if(frame.t-lastStats>350){
+        stats.textContent=frame.width+' × '+frame.height+' · Manos detectadas · '+frame.hands.length;lastStats=frame.t;
+      }
+      try{bench.frame(frame,homography===MIRROR?null:homography);}
+      catch(error){off();status.textContent='Se interrumpió la lectura de la mesa. '+error.message;}
+      return;
+    }
     const tracks=motion.update(frame,(x,y)=>applyHomography(homography,x,y));
     const current=gesture.update(tracks);state.cursors=[];
     const solo=current.length===1&&current[0].seen&&!current[0].pinching;
@@ -99,12 +108,13 @@ export function setupCamera({state,repaint,interact,release,target,command}){
   });
   function begin(){
     if(!camera||!target()||state.calibrating)return false;
+    if(state.real)bench.reset();
     release();state.cursors=[];state.calibrating=true;state.marker=null;enableCalibration(true);repaint();return true;
   }
   function finish(points,mode){
     const result=calibrationFromPoints(points,mode,target());homography=result.H;
     try{const k=key();if(k)localStorage.setItem(k,JSON.stringify(homography));}catch{}
-    cancel();info.textContent='Calibración lista. Prueba un pellizco sobre la mesa.';
+    cancel();info.textContent=state.real?'Calibración lista. Comprueba las zonas de la receta.':'Calibración lista. Prueba un pellizco sobre la mesa.';
   }
   get('auto').addEventListener('click',async()=>{
     if(!begin())return;const token=++calVersion;

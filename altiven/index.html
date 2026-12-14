@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ensamble guiado | ALTIVEN</title>
-  <link rel="stylesheet" href="brand.css"><link rel="stylesheet" href="operacion/operacion.css?v=ensamble2">
+  <link rel="stylesheet" href="brand.css"><link rel="stylesheet" href="operacion/operacion.css?v=mesa3">
   <script type="importmap">{"imports":{"three":"../aplicacion/vendor/three/three.module.js","three/addons/":"../aplicacion/vendor/three/addons/"}}</script>
-  <script type="module" src="operacion/operador.js?v=ensamble2"></script>
+  <script type="module" src="operacion/operador.js?v=mesa3"></script>
 </head>
 <body class="operator">
   <header class="op-header"><a href="./" aria-label="ALTIVEN · Volver a la demo"><img src="assets/altiven.svg" alt="ALTIVEN"></a><a href="https://altiven.odoo.com/proyectos/video-mapping-industrial" id="return" target="_top">Volver a ALTIVEN</a></header>
@@ -14,9 +14,11 @@
     <button class="op-btn primary" id="open-table">Abrir proyección <span aria-hidden="true">↗</span></button></div>
     <div class="tabs" aria-label="Modo de trabajo">
       <button id="guided" aria-pressed="true">Ensamble</button>
+      <button id="real" aria-pressed="false">Mesa física</button>
       <button id="free" aria-pressed="false">Mesa libre</button>
       <button id="gestures">Guía de gestos</button></div>
     <dialog id="guide"><h2>Guía de gestos</h2>
+      <h3>Ensamble guiado</h3><p>Toma la pieza amarilla de la bandeja superior. Al levantarla se apaga el origen y se marca el destino en azul. Verde indica un encaje correcto. En «Mesa física» puedes enseñar el montaje con piezas reales.</p>
       <h3>Pantalla táctil y mouse</h3>
       <p>Arrastra la pieza al contorno y suéltala para comprobar el encaje. Toca dos veces la pieza para centrarla en su posición inicial.</p>
       <p>Con dos dedos, gira, separa o junta para cambiar la orientación y el tamaño. Con el mouse, usa la rueda para acercar y Mayús + rueda para girar.</p>
@@ -26,7 +28,57 @@
       <p>En el ensamble, mantén una V con el índice y el medio un segundo para encender o apagar la guía. Levanta el pulgar un segundo para comprobar el encaje.</p>
       <h3>Teclado</h3><p>Con la mesa seleccionada usa las flechas para mover, Q y E para girar, + y − para cambiar el tamaño y Enter para comprobar.</p>
       <form method="dialog"><button class="op-btn primary">Entendido</button></form></dialog>
-    <div class="console">
+    <section id="physical" hidden aria-label="Ensamble con piezas reales">
+      <div class="console">
+        <div class="view">
+          <div class="section-head"><h2>Vista superior</h2><span id="vision-state">Preparación</span></div>
+          <div class="lens">
+            <canvas id="bench" width="960" height="540" aria-label="Imagen de cámara. Dibuja la zona de origen o destino arrastrando sobre la imagen."></canvas>
+            <div id="no-feed">
+              <svg width="54" height="43" viewBox="0 0 54 43" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9h11l4-6h16l4 6h11v30H4z"/><circle cx="27" cy="23" r="10"/><path d="M41 15h5"/></svg>
+              <strong>Coloca la cámara sobre la mesa</strong>
+              <span>Deja la placa y todas las piezas a la vista.</span>
+              <button class="op-btn primary" id="start-camera">Activar cámara</button>
+            </div>
+          </div>
+          <div class="view-tools"><span id="project-state">Guía en pantalla</span><a href="#cam-title" class="op-link">Calibrar proyector</a></div>
+          <p role="status" id="vision-note" class="feedback"></p>
+        </div>
+        <aside class="controls">
+          <section id="recipe-setup">
+            <p class="eyebrow">CONFIGURACIÓN</p>
+            <h2>Receta de ensamble</h2>
+            <label for="recipes">Recetas locales</label><select id="recipes"><option value="">Nueva receta</option></select>
+            <label for="recipe-name">Nombre de la receta</label><input type="text" maxlength="44" id="recipe-name" placeholder="Ej. Soporte A">
+            <p class="help">Marca el origen de cada pieza y su destino sobre la placa. Dibuja los recuadros ajustados al tamaño de la pieza.</p>
+            <ol id="zones"></ol>
+            <button class="op-link" id="add-zone">+ Agregar pieza</button>
+            <label for="tolerance">Tolerancia visual <output id="tol-label">18</output></label>
+            <input type="range" id="tolerance" min="10" max="35" value="18">
+            <p class="help">Un valor bajo exige más parecido con la referencia.</p>
+            <div class="cal-buttons"><button id="learn" class="op-btn">Aprender montaje</button><button class="op-btn primary" id="run">Iniciar ciclo</button></div>
+            <p class="help" id="learn-state"></p>
+          </section>
+          <section id="session" hidden>
+            <p class="eyebrow" id="session-mode"></p><h2 id="session-title"></h2>
+            <p id="instruction" role="status"></p>
+            <button id="capture" class="op-btn primary">Capturar inicio</button>
+            <button id="repeat" hidden class="op-btn primary">Otro ciclo</button>
+            <button id="stop" class="op-link">Volver a configurar</button>
+          </section>
+          <section class="stats"><div><span>Tiempo</span><strong id="duration">00:00</strong></div><div><span>Errores</span><strong id="faults">0</strong></div><div><span>Ciclos</span><strong id="cycles">0</strong></div></section>
+        </aside>
+      </div>
+      <details class="notes"><summary>Cómo preparar y comprobar la mesa</summary>
+        <ol><li>Fija la cámara arriba de la placa y usa iluminación estable. Si tienes proyector, abre la proyección en pantalla completa y calibra antes de aprender.</li>
+        <li>Agrega las piezas en orden. Dibuja cada origen y destino arrastrando sobre el video. Evita incluir otras piezas. Los destinos pueden coincidir para montajes por capas.</li>
+        <li>En «Aprender montaje», captura la mesa inicial y el resultado correcto de cada paso sin manos en la imagen. La receta guarda pequeñas muestras de las zonas en este navegador.</li>
+        <li>Desarma, repón las piezas y pulsa «Iniciar ciclo». Toma la pieza amarilla, colócala en la zona azul y retira las manos. Verde confirma el paso. Rojo pide devolver una pieza y naranja pide ajustar.</li></ol>
+        <p>La cámara compara el aspecto visible. Comprueba el ajuste mecánico por separado. Si cambian la cámara, la luz o la placa, vuelve a aprender el montaje.</p>
+      </details>
+      <details class="notes"><summary>Últimos ciclos completados</summary><ol id="history"></ol></details>
+    </section>
+    <div class="console" id="virtual">
       <section class="view" aria-labelledby="surface-title"><div class="section-head"><h2 id="surface-title">Mesa de ensamble</h2><span id="mode-tag">Simulación</span></div>
         <canvas id="surface" width="960" height="600" tabindex="0" aria-label="Mesa interactiva. Arrastra las piezas. Usa las flechas para mover, Q y E para girar y Enter para comprobar."></canvas>
         <div class="view-tools"><button class="op-link" aria-pressed="true" id="light">Guía encendida</button><span id="table-status" role="status"></span><button id="reset" class="op-link">Reiniciar</button></div>
@@ -36,7 +88,7 @@
         <section id="sequence">
           <div class="count"><span id="progress">Paso 1 de 4</span><button id="undo" class="op-link">Deshacer</button></div>
           <ol id="track" aria-label="Progreso"></ol>
-          <h2 id="step-title">Rodamiento</h2><p id="task" aria-live="polite"></p>
+          <p id="phase" class="phase"></p><h2 id="step-title">Rodamiento</h2><p id="task" aria-live="polite"></p>
           <button class="op-btn primary" id="assist">Mostrar encaje</button>
         </section>
         <section id="transform"><h2 id="object-title" hidden>Objetos en la mesa</h2><div id="object-picker" hidden><label for="pick">Objeto activo</label><select id="pick"><option value="cube">Cubo</option><option value="plan">Plano</option></select></div>
@@ -53,7 +105,7 @@
       </aside>
     </div>
     <section class="camera-section" aria-labelledby="cam-title"><div class="cam-intro"><div><p class="eyebrow">OPERACIÓN CON CÁMARA</p><h2 id="cam-title">Cámara y calibración</h2>
-        <p>Junta pulgar e índice para tomar la pieza. Gira la muñeca o usa las dos manos para cambiar el tamaño.</p></div><button class="op-btn" id="camera-toggle">Activar cámara</button></div>
+        <p id="camera-tip">Junta pulgar e índice para tomar la pieza. Gira la muñeca o usa las dos manos para cambiar el tamaño.</p></div><button class="op-btn" id="camera-toggle">Activar cámara</button></div>
       <p id="camera-status" class="cam-status" role="status">La cámara está apagada.</p>
       <div class="camera-layout" id="camera-tools" hidden>
         <div><div class="video-frame"><video id="video" muted playsinline></video></div><p id="hand-stats" class="help"></p></div>

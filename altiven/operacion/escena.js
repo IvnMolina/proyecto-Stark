@@ -1,4 +1,4 @@
-import { drawAssembly } from './ensamble.js';
+import { drawAssembly } from './ensamble.js?v=mesa3';
 import { CONFIG } from '../../aplicacion/src/config.js';
 
 const LIME = '#d8e45b';
@@ -68,6 +68,16 @@ export function createSurface(canvas) {
         c.beginPath();c.fillStyle='#fff';c.arc(x*w,y*h,Math.min(w*.025,h*.04),0,Math.PI*2);c.fill();
         if(show==='all'){c.font='bold 17px Arial';c.textAlign='center';c.fillText(String(i+1),x*w,y*h+38);}
       });return;
+    }
+    if(state.real){
+      c.fillStyle='#000';c.fillRect(0,0,w,h);
+      if(state.cue){
+        const {points,color}=state.cue;
+        c.save();c.lineWidth=Math.max(3,Math.min(w,h)*.006);
+        c.strokeStyle=color;c.lineJoin='round';c.beginPath();
+        points.forEach(([x,y],i)=>c[i?'lineTo':'moveTo'](x*w,y*h));c.closePath();c.stroke();c.restore();
+      }
+      return;
     }
     const size=Math.min(w,h*1.5);
     c.strokeStyle='#293132';c.lineWidth=.75;c.beginPath();
