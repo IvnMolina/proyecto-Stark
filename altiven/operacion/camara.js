@@ -1,4 +1,4 @@
-import { heldCommand } from './gestos.js?v=corregir6';
+import { heldCommand } from './gestos.js?v=corregir7';
 import { applyHomography, calibrationFromPoints, MIRROR, findMarkers } from '../../aplicacion/src/calibration.js';
 import { createMotion } from '../../aplicacion/src/motion.js';
 import { createGesture } from '../../aplicacion/src/gesture.js';

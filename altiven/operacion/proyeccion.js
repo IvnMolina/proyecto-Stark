@@ -1,4 +1,4 @@
-import { createSurface,bindPointer } from './escena.js?v=corregir6';
+import { createSurface,bindPointer } from './escena.js?v=corregir7';
 const canvas=document.querySelector('#surface'),surface=createSurface(canvas),status=document.querySelector('#connection');
 const session=new URLSearchParams(location.search).get('sesion');
 const HOSTS=['https://www.altiven.mx','https://altiven.mx','https://altiven.odoo.com'];
@@ -42,7 +42,24 @@ bindPointer(canvas,(kind,point)=>{
   tell('pointer',{kind,point});
 });
 document.querySelector('#back').addEventListener('click',e=>{if(channel){e.preventDefault();toHost('altiven:cerrar');}else if(operator&&!operator.closed){e.preventDefault();operator.focus();}});
-document.querySelector('#full').addEventListener('click',async()=>{
+async function ownFullscreen(){
   try{if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else status.textContent='Usa pantalla completa desde el menú del navegador.';}
   catch{status.textContent='Usa la opción de pantalla completa de tu navegador.';}
+}
+// Dentro del diálogo de Altiven, la pantalla completa la pide el documento superior (Altiven),
+// así el aviso nativo del navegador muestra el dominio de Altiven y no el del alojamiento de la demo.
+let hostReply=null;
+window.addEventListener('message',e=>{
+  if(!hostOrigin||e.origin!==hostOrigin||e.source!==parent||typeof e.data!=='string')return;
+  if(e.data==='altiven:pantalla:on'||e.data==='altiven:pantalla:off'){
+    document.body.classList.toggle('host-full',e.data==='altiven:pantalla:on');
+    reportSize();
+  }
+  if(hostReply&&(e.data==='altiven:pantalla:on'||e.data==='altiven:pantalla:error')){hostReply(e.data);hostReply=null;}
+});
+document.querySelector('#full').addEventListener('click',async()=>{
+  if(!hostOrigin){await ownFullscreen();return;}
+  const answer=await new Promise(resolve=>{hostReply=resolve;toHost('altiven:pantalla-completa');setTimeout(()=>resolve('sin-respuesta'),700);});
+  hostReply=null;
+  if(answer!=='altiven:pantalla:on')await ownFullscreen();
 });

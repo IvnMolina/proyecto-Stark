@@ -1,4 +1,4 @@
-import { drawAssembly } from './ensamble.js?v=corregir6';
+import { drawAssembly } from './ensamble.js?v=corregir7';
 import { CONFIG } from '../../aplicacion/src/config.js';
 
 const LIME = '#d8e45b';

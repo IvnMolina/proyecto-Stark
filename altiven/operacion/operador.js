@@ -1,9 +1,9 @@
-import {setupBench} from './fisica.js?v=corregir6';
-import {createSurface, bindPointer, home, hit, clamp} from './escena.js?v=corregir6';
-import {steps as supportSteps,plateSteps,plateHoles,holeAt,loosePart,target,alignment,atOrigin,tray} from './ensamble.js?v=corregir6';
-import {manipulator,normalize} from './gestos.js?v=corregir6';
-import * as library from './biblioteca.js?v=corregir6';
-import {setupCamera} from './camara.js?v=corregir6';
+import {setupBench} from './fisica.js?v=corregir7';
+import {createSurface, bindPointer, home, hit, clamp} from './escena.js?v=corregir7';
+import {steps as supportSteps,plateSteps,plateHoles,holeAt,loosePart,target,alignment,atOrigin,tray} from './ensamble.js?v=corregir7';
+import {manipulator,normalize} from './gestos.js?v=corregir7';
+import * as library from './biblioteca.js?v=corregir7';
+import {setupCamera} from './camara.js?v=corregir7';
 import {prepareImage, sortFiles} from '../../aplicacion/carga-imagenes/imagenes.js';
 
 const byId=id=>document.getElementById(id);

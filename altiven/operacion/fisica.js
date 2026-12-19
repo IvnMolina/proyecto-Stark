@@ -1,4 +1,4 @@
-import {sampler,regions,intersects,handOver,teach,createCycle,difference} from './deteccion.js?v=corregir6';
+import {sampler,regions,intersects,handOver,teach,createCycle,difference} from './deteccion.js?v=corregir7';
 import {applyHomography} from '../../aplicacion/src/calibration.js';
 
 const colors={yellow:'#ffdc38',blue:'#39c0ff',orange:'#ff9435',green:'#57ee95',red:'#ff565a'};
