@@ -1,9 +1,9 @@
-import {setupBench} from './fisica.js?v=corregir5';
-import {createSurface, bindPointer, home, hit, clamp} from './escena.js?v=corregir5';
-import {steps as supportSteps,plateSteps,plateHoles,holeAt,loosePart,target,alignment,atOrigin,tray} from './ensamble.js?v=corregir5';
-import {manipulator,normalize} from './gestos.js?v=corregir5';
-import * as library from './biblioteca.js?v=corregir5';
-import {setupCamera} from './camara.js?v=corregir5';
+import {setupBench} from './fisica.js?v=corregir6';
+import {createSurface, bindPointer, home, hit, clamp} from './escena.js?v=corregir6';
+import {steps as supportSteps,plateSteps,plateHoles,holeAt,loosePart,target,alignment,atOrigin,tray} from './ensamble.js?v=corregir6';
+import {manipulator,normalize} from './gestos.js?v=corregir6';
+import * as library from './biblioteca.js?v=corregir6';
+import {setupCamera} from './camara.js?v=corregir6';
 import {prepareImage, sortFiles} from '../../aplicacion/carga-imagenes/imagenes.js';
 
 const byId=id=>document.getElementById(id);
@@ -16,7 +16,12 @@ const newPart=()=>loosePart(state.step,state.plateMode);
 const session=crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
 const picked={image:null,model:null},revision={image:0,model:0};
 const embedded=window.self!==window.top;
-const channel=embedded && 'BroadcastChannel' in window?new BroadcastChannel('altiven-proyeccion-'+session):null;
+const HOSTS=['https://www.altiven.mx','https://altiven.mx','https://altiven.odoo.com'];
+const hostOrigin=(()=>{if(!embedded)return null;
+  const cands=[location.ancestorOrigins?.[0]];try{cands.push(new URL(document.referrer).origin);}catch{}
+  return cands.find(o=>HOSTS.includes(o))??null;})();
+const toHost=msg=>{if(hostOrigin)parent.postMessage(msg,hostOrigin);};
+const channel=(()=>{if(!embedded||!('BroadcastChannel' in window))return null;try{return new BroadcastChannel('altiven-proyeccion-'+session);}catch{return null;}})();
 let projection=null,connected=false,geometry=null,frame=0,assistFrame=0;
 const activity=text=>{byId('action-status').textContent=text;};
 const done=()=>state.step>=steps.length;
@@ -234,7 +239,7 @@ byId('assist').onclick=()=>{
 };
 if(embedded){
   byId('return').onclick=e=>{
-    e.preventDefault();parent.postMessage('altiven:cerrar','https://altiven.odoo.com');
+    e.preventDefault();toHost('altiven:cerrar');
   };
 }
 function command(action){
@@ -258,14 +263,14 @@ function receive(msg){
   else if(msg.type==='pointer'&&msg.point)interact(msg.kind,{...msg.point,id:'projection-'+msg.point.id});
 }
 addEventListener('pagehide',()=>tell('closed'));
-if(embedded)parent.postMessage('altiven:listo','https://altiven.odoo.com');
+toHost('altiven:listo');
 if(channel)channel.onmessage=e=>receive(e.data);
 else window.addEventListener('message',e=>{if(e.origin===location.origin&&e.source===projection)receive(e.data);});
 byId('open-table').addEventListener('click',()=>{
   if(projection&&!projection.closed){projection.focus();return;}
-  if(embedded&&!channel){activity('Abre la proyección en un navegador compatible con ventanas conectadas.');return;}
+  if(embedded&&(!channel||!hostOrigin)){activity('Abre la proyección en un navegador compatible con ventanas conectadas.');return;}
   const url=new URL('index.html',import.meta.url);url.searchParams.set('sesion',session);
-  const destination=embedded?'https://altiven.odoo.com/proyectos/video-mapping-industrial#proyeccion-'+session:url.href;
+  const destination=embedded?hostOrigin+'/proyectos/video-mapping-industrial#proyeccion-'+session:url.href;
   projection=window.open(destination,'altiven-'+session,'popup,width=1280,height=800');
   byId('table-status').textContent=projection?'Esperando la proyección…':'Permite las ventanas emergentes para abrir la proyección.';
 });
